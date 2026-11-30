@@ -1,0 +1,352 @@
+import { useEffect, useMemo, useState } from "react";
+import { save } from "@tauri-apps/plugin-dialog";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Heart,
+  ImagePlus,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { api, vaultAssetUrl } from "@/lib/tauri-api";
+import { useSettingsStore } from "@/stores/settingsStore";
+import type { GalleryItem, GenerationParams } from "@/types";
+import { Button } from "@/components/ui/Button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/Dialog";
+import { Badge } from "@/components/ui/Primitives";
+
+interface StudioAssetPreviewDialogProps {
+  items: GalleryItem[];
+  activeAssetId: string | null;
+  onChangeAssetId: (assetId: string | null) => void;
+  onRemix: (item: GalleryItem) => void;
+  onUseAsReference: (item: GalleryItem) => void;
+  onToggleFavorite: (assetId: string) => void;
+  onRequestDelete: (item: GalleryItem) => void;
+  onOpenInGallery: (item: GalleryItem) => void;
+}
+
+function parseParamsSafe(raw: string): Partial<GenerationParams> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Partial<GenerationParams>;
+    }
+  } catch {
+    // ignore malformed params JSON
+  }
+  return {};
+}
+
+export function StudioAssetPreviewDialog({
+  items,
+  activeAssetId,
+  onChangeAssetId,
+  onRemix,
+  onUseAsReference,
+  onToggleFavorite,
+  onRequestDelete,
+  onOpenInGallery,
+}: StudioAssetPreviewDialogProps) {
+  const { pushToast } = useSettingsStore();
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+
+  const currentIndex = useMemo(() => {
+    if (!activeAssetId) return -1;
+    return items.findIndex((it) => it.asset.id === activeAssetId);
+  }, [items, activeAssetId]);
+
+  const currentItem = currentIndex >= 0 ? items[currentIndex] : null;
+
+  useEffect(() => {
+    if (activeAssetId && currentIndex === -1) {
+      onChangeAssetId(null);
+    }
+  }, [activeAssetId, currentIndex, onChangeAssetId]);
+
+  useEffect(() => {
+    setCopiedPrompt(false);
+  }, [activeAssetId]);
+
+  const stepItem = (delta: number) => {
+    if (items.length <= 1 || currentIndex < 0) return;
+    const nextIdx = (currentIndex + delta + items.length) % items.length;
+    onChangeAssetId(items[nextIdx].asset.id);
+  };
+
+  useEffect(() => {
+    if (!currentItem) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepItem(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepItem(1);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [currentItem, currentIndex, items]);
+
+  const params = useMemo(
+    () => (currentItem ? parseParamsSafe(currentItem.generation.params_json) : {}),
+    [currentItem],
+  );
+
+  const primaryPrompt = currentItem
+    ? currentItem.generation.refined_prompt.trim() || currentItem.generation.raw_prompt.trim()
+    : "";
+  const rawIdea = currentItem?.generation.raw_prompt.trim() ?? "";
+  const hasDistinctRawIdea = Boolean(
+    currentItem &&
+      currentItem.generation.refined_prompt.trim() &&
+      rawIdea &&
+      rawIdea !== currentItem.generation.refined_prompt.trim(),
+  );
+
+  const handleCopyPrompt = async () => {
+    if (!primaryPrompt) return;
+    try {
+      await navigator.clipboard.writeText(primaryPrompt);
+      setCopiedPrompt(true);
+      pushToast("success", "已复制 Prompt");
+      setTimeout(() => setCopiedPrompt(false), 1600);
+    } catch (err) {
+      pushToast("error", `复制失败: ${String(err)}`);
+    }
+  };
+
+  const handleCopyImage = async () => {
+    if (!currentItem) return;
+    try {
+      await api.copyAssetToClipboard(currentItem.asset.id);
+      pushToast("success", "图片已复制到剪贴板");
+    } catch (err) {
+      pushToast("error", `复制失败: ${String(err)}`);
+    }
+  };
+
+  const handleExport = async () => {
+    if (!currentItem) return;
+    const ext = currentItem.asset.mime_type.split("/")[1] || "png";
+    const target = await save({
+      defaultPath: `imagestudio-${currentItem.asset.id.slice(0, 8)}.${ext}`,
+      filters: [{ name: "Image", extensions: [ext, "png", "jpg", "webp"] }],
+    });
+    if (!target) return;
+    try {
+      await api.exportAsset(currentItem.asset.id, target);
+      pushToast("success", "原图已导出");
+    } catch (err) {
+      pushToast("error", `导出失败: ${String(err)}`);
+    }
+  };
+
+  const formatExt = currentItem?.asset.mime_type.split("/")[1]?.toUpperCase();
+
+  return (
+    <Dialog
+      open={Boolean(currentItem)}
+      onOpenChange={(open) => {
+        if (!open) onChangeAssetId(null);
+      }}
+    >
+      <DialogContent className="flex h-[82vh] max-h-[760px] w-[92vw] max-w-4xl flex-col overflow-hidden p-0">
+        {currentItem ? (
+          <>
+            <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+              <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
+                <span>最近出图预览</span>
+                {items.length > 1 ? (
+                  <span className="text-xs font-normal text-[var(--text-muted)]">
+                    {currentIndex + 1} / {items.length}
+                  </span>
+                ) : null}
+              </DialogTitle>
+              <DialogDescription className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {currentItem.asset.width && currentItem.asset.height ? (
+                  <Badge>
+                    {currentItem.asset.width} × {currentItem.asset.height}
+                  </Badge>
+                ) : null}
+                {params.size ? <Badge>比例 {params.size}</Badge> : null}
+                {params.resolution ? <Badge>{params.resolution}</Badge> : null}
+                {params.quality ? <Badge>{params.quality}</Badge> : null}
+                {formatExt ? <Badge>{formatExt}</Badge> : null}
+                {currentItem.generation.image_model_id ? (
+                  <Badge>{currentItem.generation.image_model_id}</Badge>
+                ) : null}
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  {new Date(currentItem.asset.created_at).toLocaleString()}
+                </span>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+              {/* Left: Full Image + Prev/Next */}
+              <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 md:border-b-0 md:border-r">
+                {items.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => stepItem(-1)}
+                    title="上一张 (←)"
+                    className="absolute left-3 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                ) : null}
+
+                <img
+                  src={vaultAssetUrl(currentItem.asset.file_path)}
+                  alt={currentItem.generation.raw_prompt}
+                  className="max-h-full max-w-full rounded object-contain"
+                />
+
+                {items.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => stepItem(1)}
+                    title="下一张 (→)"
+                    className="absolute right-3 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Right: Prompt & Quick Actions */}
+              <div className="flex min-h-0 flex-col overflow-hidden bg-[var(--bg-surface)]">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                  <div className="flex flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                        生成 Prompt
+                      </span>
+                      {primaryPrompt ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyPrompt()}
+                          className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {copiedPrompt ? (
+                            <>
+                              <Check className="h-3 w-3 text-[var(--status-success)]" />
+                              已复制
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              复制
+                            </>
+                          )}
+                        </button>
+                      ) : null}
+                    </div>
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-primary)]">
+                      {primaryPrompt || "（无文本提示词）"}
+                    </p>
+                  </div>
+
+                  {hasDistinctRawIdea ? (
+                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+                      <div className="mb-1 text-[10px] font-medium text-[var(--text-muted)]">
+                        原始想法
+                      </div>
+                      <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                        {rawIdea}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="shrink-0 space-y-2 border-t border-[var(--border-subtle)] p-3.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        onRemix(currentItem);
+                        onChangeAssetId(null);
+                      }}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      复刻配方
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        onUseAsReference(currentItem);
+                        onChangeAssetId(null);
+                      }}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      加为参考图
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => void handleCopyImage()}>
+                      <Copy className="h-3.5 w-3.5" />
+                      复制图片
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => void handleExport()}>
+                      <Download className="h-3.5 w-3.5" />
+                      导出原图
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onToggleFavorite(currentItem.asset.id)}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${currentItem.asset.is_favorite ? "fill-current" : ""}`}
+                      />
+                      {currentItem.asset.is_favorite ? "已收藏" : "收藏"}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => onRequestDelete(currentItem)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      删除
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeAssetId(null);
+                        onOpenInGallery(currentItem);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      在作品库中查看详情
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                    <Button variant="ghost" size="sm" onClick={() => onChangeAssetId(null)}>
+                      关闭
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

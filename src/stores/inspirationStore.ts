@@ -1,0 +1,93 @@
+import { create } from "zustand";
+import { api } from "@/lib/tauri-api";
+import type { InspirationTemplate, InspirationTemplateInput } from "@/types";
+import { useSettingsStore } from "./settingsStore";
+
+interface InspirationState {
+  items: InspirationTemplate[];
+  search: string;
+  selectedCategory: string | null;
+  favoritesOnly: boolean;
+  loading: boolean;
+  saving: boolean;
+
+  setSearch: (v: string) => void;
+  setSelectedCategory: (v: string | null) => void;
+  setFavoritesOnly: (v: boolean) => void;
+  loadInspirations: () => Promise<void>;
+  saveInspiration: (input: InspirationTemplateInput) => Promise<InspirationTemplate>;
+  deleteInspiration: (id: string) => Promise<void>;
+  toggleFavorite: (id: string) => Promise<void>;
+  markUsed: (id: string) => Promise<void>;
+}
+
+export const useInspirationStore = create<InspirationState>((set, get) => ({
+  items: [],
+  search: "",
+  selectedCategory: null,
+  favoritesOnly: false,
+  loading: false,
+  saving: false,
+
+  setSearch: (search) => set({ search }),
+  setSelectedCategory: (selectedCategory) => set({ selectedCategory }),
+  setFavoritesOnly: (favoritesOnly) => set({ favoritesOnly }),
+
+  loadInspirations: async () => {
+    const { search, selectedCategory, favoritesOnly } = get();
+    set({ loading: true });
+    try {
+      const items = await api.listInspirations({
+        search: search.trim() || null,
+        category: selectedCategory,
+        favorites_only: favoritesOnly,
+        limit: 300,
+      });
+      set({ items, loading: false });
+    } catch (err) {
+      set({ loading: false });
+      useSettingsStore.getState().pushToast("error", `加载灵感模板失败: ${String(err)}`);
+    }
+  },
+
+  saveInspiration: async (input) => {
+    set({ saving: true });
+    try {
+      const saved = await api.saveInspiration(input);
+      set({ saving: false });
+      await get().loadInspirations();
+      return saved;
+    } catch (err) {
+      set({ saving: false });
+      throw err;
+    }
+  },
+
+  deleteInspiration: async (id) => {
+    await api.deleteInspiration(id);
+    set((s) => ({ items: s.items.filter((item) => item.id !== id) }));
+    useSettingsStore.getState().pushToast("info", "已删除灵感模板");
+  },
+
+  toggleFavorite: async (id) => {
+    const next = await api.toggleInspirationFavorite(id);
+    set((s) => ({
+      items: s.items.map((item) =>
+        item.id === id ? { ...item, is_favorite: next } : item,
+      ),
+    }));
+  },
+
+  markUsed: async (id) => {
+    try {
+      const nextCount = await api.incrementInspirationUsage(id);
+      set((s) => ({
+        items: s.items.map((item) =>
+          item.id === id ? { ...item, usage_count: nextCount } : item,
+        ),
+      }));
+    } catch {
+      // Usage count update is non-blocking
+    }
+  },
+}));

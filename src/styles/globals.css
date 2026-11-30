@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #0d0d0f;
+  --bg-surface: #141417;
+  --bg-elevated: #1b1b1f;
+  --bg-hover: #222227;
+  --border-subtle: #27272c;
+  --border-strong: #3f3f46;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --cta-bg: #f4f4f5;
+  --cta-text: #0d0d0f;
+  --cta-hover: #ffffff;
+  --status-success: #22c55e;
+  --status-warning: #d97706;
+  --status-danger: #ef4444;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #f7f6f3;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1efea;
+  --bg-hover: #e7e4dd;
+  --border-subtle: #e4e2dd;
+  --border-strong: #c8c4bc;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --cta-bg: #18181b;
+  --cta-text: #ffffff;
+  --cta-hover: #27272a;
+  --status-success: #16a34a;
+  --status-warning: #d97706;
+  --status-danger: #dc2626;
+  color-scheme: light;
+}
+
+:root,
+html[data-font-size="standard"] {
+  --fs-2xs: 11px;
+  --fs-xs-sub: 12px;
+  --text-xs: 13px;
+  --text-xs--line-height: 1.45;
+  --text-sm: 15px;
+  --text-sm--line-height: 1.45;
+  --text-base: 17px;
+  --text-base--line-height: 1.5;
+  --text-lg: 19px;
+  --text-lg--line-height: 1.4;
+}
+
+html[data-font-size="compact"] {
+  --fs-2xs: 10px;
+  --fs-xs-sub: 11px;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.35;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.43;
+  --text-base: 16px;
+  --text-base--line-height: 1.5;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.45;
+}
+
+html[data-font-size="comfortable"] {
+  --fs-2xs: 12px;
+  --fs-xs-sub: 13px;
+  --text-xs: 14px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 16px;
+  --text-sm--line-height: 1.5;
+  --text-base: 18px;
+  --text-base--line-height: 1.55;
+  --text-lg: 20px;
+  --text-lg--line-height: 1.45;
+}
+
+.text-\[10px\] {
+  font-size: var(--fs-2xs);
+}
+
+.text-\[11px\] {
+  font-size: var(--fs-xs-sub);
+}
+
+* {
+  box-sizing: border-box;
+  overscroll-behavior: none;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}

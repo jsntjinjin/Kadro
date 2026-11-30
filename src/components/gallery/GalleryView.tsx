@@ -1,0 +1,1862 @@
+import { useEffect, useMemo, useState } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  GitBranch,
+  Heart,
+  History,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Maximize2,
+  Play,
+  RotateCcw,
+  Search,
+  Trash2,
+  Wand2,
+} from "lucide-react";
+import {
+  buildGalleryModalSteps,
+  groupGalleryEntries,
+  type GalleryFilterType,
+} from "@/lib/gallery-grouping";
+import { dimensionsToWeight } from "@/lib/masonry";
+import { PAGE_ROLE_LABELS, REFERENCE_ROLE_LABELS } from "@/lib/presets";
+import {
+  api,
+  referenceSlotImageUrl,
+  referenceSlotThumbUrl,
+  vaultAssetUrl,
+} from "@/lib/tauri-api";
+import { cn, formatBytes, formatTimestamp } from "@/lib/utils";
+import { useGalleryStore } from "@/stores/galleryStore";
+import { parseJsonSafe, useSeriesStore } from "@/stores/seriesStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { useStudioStore } from "@/stores/studioStore";
+import type {
+  GalleryItem,
+  GenerationRecord,
+  PromptTurn,
+  ReferenceImageSlot,
+  SeriesDeleteSummary,
+  SeriesPage,
+} from "@/types";
+import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogContent } from "@/components/ui/Dialog";
+import { MasonryGrid } from "@/components/ui/MasonryGrid";
+import { Badge } from "@/components/ui/Primitives";
+import { DeleteAssetDialog, type DeleteAssetPreview } from "./DeleteAssetDialog";
+
+interface ScopedReferenceSlot {
+  slot: ReferenceImageSlot;
+  scope?: string;
+}
+
+function ReferenceImagesSection({
+  refs,
+  onPreview,
+}: {
+  refs: ScopedReferenceSlot[];
+  onPreview: (url: string, label: string) => void;
+}) {
+  if (refs.length === 0) return null;
+
+  return (
+    <div>
+      <div className="mb-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+        参考图 ({refs.length})
+      </div>
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {refs.map(({ slot, scope }, idx) => {
+          const thumbUrl = referenceSlotThumbUrl(slot);
+          const fullUrl = referenceSlotImageUrl(slot);
+          const roleLabel = REFERENCE_ROLE_LABELS[slot.role] || slot.role;
+          return (
+            <div
+              key={`${slot.id}-${idx}`}
+              className="flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5"
+            >
+              <button
+                type="button"
+                onClick={() => onPreview(fullUrl, slot.label || roleLabel)}
+                className="h-11 w-11 shrink-0 overflow-hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] cursor-zoom-in"
+                title="点击放大查看参考图"
+              >
+                <img
+                  src={thumbUrl}
+                  alt={slot.label || roleLabel}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  <Badge>{roleLabel}</Badge>
+                  {scope && <Badge>{scope}</Badge>}
+                </div>
+                <div className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">
+                  {slot.label || "参考图"}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function GalleryView() {
+  const {
+    items,
+    seriesList,
+    draftGenerations,
+    search,
+    favoritesOnly,
+    stackSeries,
+    filterType,
+    selectedItem,
+    selectedStackSeriesId,
+    selectedPageId,
+    selectedGenerationId,
+    lightboxItems,
+    lightboxIndex,
+    setSearch,
+    setFavoritesOnly,
+    setStackSeries,
+    setFilterType,
+    setSelectedItem,
+    setSelectedStackSeriesId,
+    setSelectedPageId,
+    setSelectedGenerationId,
+    openLightbox,
+    closeLightbox,
+    stepLightbox,
+    loadGallery,
+    toggleFavorite,
+    deleteAsset,
+    regenerateGeneration,
+    deleteGeneration,
+  } = useGalleryStore();
+
+  const { pushToast, setActiveTab } = useSettingsStore();
+  const { remixFromGeneration, addReferenceSlot } = useStudioStore();
+  const { selectSeries, generateSinglePage, setPageActiveAsset, deleteSeries } = useSeriesStore();
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<GalleryItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [pendingDeleteGeneration, setPendingDeleteGeneration] = useState<DeleteAssetPreview | null>(
+    null,
+  );
+  const [deletingGen, setDeletingGen] = useState(false);
+  const [pendingSeriesDelete, setPendingSeriesDelete] = useState<SeriesDeleteSummary | null>(null);
+  const [deletingSeries, setDeletingSeries] = useState(false);
+  const [refLightbox, setRefLightbox] = useState<{ url: string; label: string } | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadGallery();
+    }, 160);
+    return () => clearTimeout(timer);
+  }, [search, favoritesOnly]);
+
+  const entries = useMemo(
+    () =>
+      groupGalleryEntries(
+        items,
+        seriesList,
+        stackSeries,
+        filterType,
+        search,
+        favoritesOnly,
+        draftGenerations,
+      ),
+    [items, seriesList, stackSeries, filterType, search, favoritesOnly, draftGenerations],
+  );
+
+  // Resolve active stack / draft page / draft generation / item only from explicit selection
+  const activeStack = useMemo(() => {
+    if (!stackSeries) return null;
+    if (selectedStackSeriesId) {
+      const matched = entries.find(
+        (e) => e.kind === "series_stack" && e.seriesId === selectedStackSeriesId,
+      );
+      if (matched && matched.kind === "series_stack") return matched;
+    }
+    if (selectedItem?.series_id) {
+      const matched = entries.find(
+        (e) => e.kind === "series_stack" && e.seriesId === selectedItem.series_id,
+      );
+      if (matched && matched.kind === "series_stack") return matched;
+    }
+    return null;
+  }, [entries, stackSeries, selectedStackSeriesId, selectedItem]);
+
+  const activeDraftEntry = useMemo(() => {
+    if (stackSeries) return null;
+    if (selectedPageId) {
+      const matched = entries.find(
+        (e) => e.kind === "series_draft_page" && e.page.id === selectedPageId,
+      );
+      if (matched && matched.kind === "series_draft_page") return matched;
+    }
+    return null;
+  }, [entries, stackSeries, selectedPageId]);
+
+  const activeDraftGeneration: GenerationRecord | null = useMemo(() => {
+    if (selectedGenerationId) {
+      const matched = entries.find(
+        (e) => e.kind === "single_draft" && e.generation.id === selectedGenerationId,
+      );
+      if (matched && matched.kind === "single_draft") return matched.generation;
+    }
+    return null;
+  }, [entries, selectedGenerationId]);
+
+  const activeStackPage: SeriesPage | null = useMemo(() => {
+    if (!activeStack || activeStack.pages.length === 0) return null;
+    if (selectedPageId) {
+      const byId = activeStack.pages.find((p) => p.id === selectedPageId);
+      if (byId) return byId;
+    }
+    const selectedAssetPageId =
+      selectedItem?.asset.series_page_id ?? selectedItem?.generation.series_page_id;
+    if (selectedAssetPageId) {
+      const byAssetPage = activeStack.pages.find((p) => p.id === selectedAssetPageId);
+      if (byAssetPage) return byAssetPage;
+    }
+    return activeStack.pages[0] ?? null;
+  }, [activeStack, selectedPageId, selectedItem]);
+
+  const inspectedItem: GalleryItem | null = useMemo(() => {
+    if (entries.length === 0) return null;
+    if (activeStack) {
+      if (activeStackPage) {
+        const selectedAssetPageId =
+          selectedItem?.asset.series_page_id ?? selectedItem?.generation.series_page_id;
+        if (
+          selectedItem &&
+          (selectedAssetPageId === activeStackPage.id ||
+            activeStackPage.history_assets.some((h) => h.asset_id === selectedItem.asset.id)) &&
+          activeStack.assetMap[selectedItem.asset.id]
+        ) {
+          return activeStack.assetMap[selectedItem.asset.id];
+        }
+        if (activeStackPage.asset_id && activeStack.assetMap[activeStackPage.asset_id]) {
+          return activeStack.assetMap[activeStackPage.asset_id];
+        }
+        const firstHist = activeStackPage.history_assets.find(
+          (h) => activeStack.assetMap[h.asset_id],
+        );
+        if (firstHist) return activeStack.assetMap[firstHist.asset_id];
+        return null; // Ungenerated page selected inside stack!
+      }
+      if (selectedItem && activeStack.assetMap[selectedItem.asset.id]) {
+        return activeStack.assetMap[selectedItem.asset.id];
+      }
+      return activeStack.coverItem;
+    }
+    if (activeDraftEntry) return null;
+    if (activeDraftGeneration) return null;
+    if (selectedItem) {
+      const matched = entries.find(
+        (e) => e.kind === "single" && e.item.asset.id === selectedItem.asset.id,
+      );
+      if (matched && matched.kind === "single") return matched.item;
+    }
+    return null;
+  }, [entries, activeStack, activeStackPage, activeDraftEntry, activeDraftGeneration, selectedItem]);
+
+  const closeInspector = () => {
+    setSelectedItem(null);
+    setSelectedStackSeriesId(null);
+    setSelectedPageId(null);
+    setSelectedGenerationId(null);
+  };
+
+  // Sync explicit selection without auto-opening on empty state
+  useEffect(() => {
+    if (
+      !selectedStackSeriesId &&
+      !selectedPageId &&
+      !selectedGenerationId &&
+      !selectedItem
+    ) {
+      return;
+    }
+
+    if (entries.length === 0) {
+      closeInspector();
+      return;
+    }
+
+    if (activeStack) {
+      if (selectedStackSeriesId !== activeStack.seriesId) {
+        setSelectedStackSeriesId(activeStack.seriesId);
+      }
+      if (activeStackPage && selectedPageId !== activeStackPage.id) {
+        setSelectedPageId(activeStackPage.id);
+      }
+      if (selectedGenerationId !== null) setSelectedGenerationId(null);
+      return;
+    }
+
+    if (activeDraftEntry) {
+      if (selectedStackSeriesId !== null) setSelectedStackSeriesId(null);
+      if (selectedPageId !== activeDraftEntry.page.id) {
+        setSelectedPageId(activeDraftEntry.page.id);
+      }
+      if (selectedItem !== null) setSelectedItem(null);
+      if (selectedGenerationId !== null) setSelectedGenerationId(null);
+      return;
+    }
+
+    if (activeDraftGeneration) {
+      if (selectedStackSeriesId !== null) setSelectedStackSeriesId(null);
+      if (selectedPageId !== null) setSelectedPageId(null);
+      if (selectedItem !== null) setSelectedItem(null);
+      if (selectedGenerationId !== activeDraftGeneration.id) {
+        setSelectedGenerationId(activeDraftGeneration.id);
+      }
+      return;
+    }
+
+    if (selectedItem) {
+      const single = entries.find(
+        (e) => e.kind === "single" && e.item.asset.id === selectedItem.asset.id,
+      );
+      if (single) {
+        if (selectedStackSeriesId !== null) setSelectedStackSeriesId(null);
+        if (selectedGenerationId !== null) setSelectedGenerationId(null);
+        return;
+      }
+    }
+
+    closeInspector();
+  }, [
+    entries,
+    activeStack,
+    activeStackPage,
+    activeDraftEntry,
+    activeDraftGeneration,
+    selectedStackSeriesId,
+    selectedPageId,
+    selectedGenerationId,
+    selectedItem,
+  ]);
+
+  const currentLightboxItem = lightboxItems[lightboxIndex] ?? null;
+
+  useEffect(() => {
+    if (lightboxItems.length <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+      if (e.key === "ArrowRight") stepLightbox(1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxItems.length, stepLightbox]);
+
+  const handleConfirmDelete = async (assetId: string) => {
+    setDeleting(true);
+    try {
+      await deleteAsset(assetId);
+      setPendingDeleteItem(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleRequestDeleteSeries = async (seriesId: string) => {
+    try {
+      const summary = await api.getSeriesDeleteSummary(seriesId);
+      setPendingSeriesDelete(summary);
+    } catch (err) {
+      pushToast("error", `获取套图信息失败: ${String(err)}`);
+    }
+  };
+
+  const handleExport = async (assetId: string, extHint: string) => {
+    const ext = extHint.split("/")[1] || "png";
+    const target = await save({
+      defaultPath: `imagestudio-${assetId.slice(0, 8)}.${ext}`,
+      filters: [{ name: "Image", extensions: [ext, "png", "jpg", "webp"] }],
+    });
+    if (!target) return;
+    await api.exportAsset(assetId, target);
+    pushToast("success", "原图已导出");
+  };
+
+  const handleExportSeries = async (seriesId: string) => {
+    const dir = await open({ directory: true, multiple: false });
+    if (typeof dir !== "string" || !dir.trim()) return;
+    try {
+      const count = await api.exportSeriesFolder(seriesId, dir);
+      pushToast("success", `已导出整套 ${count} 张原图`);
+    } catch (err) {
+      pushToast("error", `导出失败: ${String(err)}`);
+    }
+  };
+
+  const handleOpenInSeries = async (seriesId: string) => {
+    closeInspector();
+    await selectSeries(seriesId);
+    setActiveTab("series");
+  };
+
+  const handleCopy = async (assetId: string) => {
+    try {
+      await api.copyAssetToClipboard(assetId);
+      pushToast("success", "图片已复制到剪贴板");
+    } catch (err) {
+      pushToast("error", `复制失败: ${String(err)}`);
+    }
+  };
+
+  const handleUseAsReference = (itemId: string, filePath: string, title: string) => {
+    const slot: ReferenceImageSlot = {
+      id: crypto.randomUUID(),
+      role: "subject",
+      source: "vault",
+      local_path: filePath,
+      pack_id: null,
+      pack_item_id: itemId,
+      label: title.slice(0, 18) || "作品参考",
+    };
+    addReferenceSlot(slot);
+    closeInspector();
+    setActiveTab("studio");
+    pushToast("success", "已将该成品加入创作台参考图槽位");
+  };
+
+  const handleRemixAndClose = (generation: GenerationRecord) => {
+    closeInspector();
+    remixFromGeneration(generation);
+  };
+
+  const handleGenerateDraftPage = async (pageId: string, seriesId: string) => {
+    await generateSinglePage(pageId, seriesId);
+    await loadGallery();
+  };
+
+  const showInspector =
+    entries.length > 0 &&
+    (Boolean(inspectedItem) ||
+      Boolean(activeStackPage) ||
+      Boolean(activeDraftEntry) ||
+      Boolean(activeDraftGeneration));
+  const draftPageToShow: SeriesPage | null =
+    !inspectedItem && activeStackPage
+      ? activeStackPage
+      : !inspectedItem && activeDraftEntry
+        ? activeDraftEntry.page
+        : null;
+  const draftSeriesId: string | null = activeStack?.seriesId ?? activeDraftEntry?.series.id ?? null;
+  const draftSeriesProject = activeStack?.project ?? activeDraftEntry?.series ?? null;
+
+  const inspectedRefs: ScopedReferenceSlot[] = useMemo(() => {
+    if (!inspectedItem) return [];
+    return parseJsonSafe<ReferenceImageSlot[]>(inspectedItem.generation.reference_images_json, []).map(
+      (slot) => ({ slot }),
+    );
+  }, [inspectedItem]);
+
+  const draftPageRefs: ScopedReferenceSlot[] = useMemo(() => {
+    if (!draftPageToShow) return [];
+    const globalRefs = draftSeriesProject
+      ? parseJsonSafe<ReferenceImageSlot[]>(draftSeriesProject.global_refs_json, []).map((slot) => ({
+          slot,
+          scope: "全局",
+        }))
+      : [];
+    const pageRefs = parseJsonSafe<ReferenceImageSlot[]>(draftPageToShow.page_refs_json, []).map(
+      (slot) => ({ slot, scope: "本页" }),
+    );
+    return [...globalRefs, ...pageRefs];
+  }, [draftPageToShow, draftSeriesProject]);
+
+  const draftGenerationRefs: ScopedReferenceSlot[] = useMemo(() => {
+    if (!activeDraftGeneration) return [];
+    return parseJsonSafe<ReferenceImageSlot[]>(activeDraftGeneration.reference_images_json, []).map(
+      (slot) => ({ slot }),
+    );
+  }, [activeDraftGeneration]);
+
+  const parentLineageItem: GalleryItem | null = useMemo(() => {
+    const srcId = inspectedItem?.generation.source_generation_id;
+    if (!srcId) return null;
+    return items.find((i) => i.generation.id === srcId) ?? null;
+  }, [items, inspectedItem]);
+
+  const derivedLineageItems: GalleryItem[] = useMemo(() => {
+    if (!inspectedItem) return [];
+    const curGenId = inspectedItem.generation.id;
+    return items.filter(
+      (i) => i.generation.source_generation_id === curGenId && i.asset.id !== inspectedItem.asset.id,
+    );
+  }, [items, inspectedItem]);
+
+  const inspectedTurns: PromptTurn[] = useMemo(() => {
+    if (!inspectedItem) return [];
+    return parseJsonSafe<PromptTurn[]>(inspectedItem.generation.prompt_turns_json, []);
+  }, [inspectedItem]);
+
+  const handleInspectRelatedItem = (target: GalleryItem) => {
+    setSelectedGenerationId(null);
+    if (stackSeries && target.series_id) {
+      setSelectedStackSeriesId(target.series_id);
+      setSelectedPageId(target.asset.series_page_id ?? target.generation.series_page_id ?? null);
+    } else {
+      setSelectedStackSeriesId(null);
+      setSelectedPageId(null);
+    }
+    setSelectedItem(target);
+  };
+
+  const modalNavSteps = useMemo(() => buildGalleryModalSteps(entries), [entries]);
+  const modalNavIndex = useMemo(() => {
+    if (activeStack) {
+      if (activeStackPage) {
+        return modalNavSteps.findIndex(
+          (s) =>
+            s.kind === "stack_page" &&
+            s.seriesId === activeStack.seriesId &&
+            s.pageId === activeStackPage.id,
+        );
+      }
+      if (inspectedItem) {
+        return modalNavSteps.findIndex(
+          (s) =>
+            s.kind === "stack_page" &&
+            s.seriesId === activeStack.seriesId &&
+            s.item?.asset.id === inspectedItem.asset.id,
+        );
+      }
+      return -1;
+    }
+    if (activeDraftEntry) {
+      return modalNavSteps.findIndex(
+        (s) => s.kind === "series_draft_page" && s.pageId === activeDraftEntry.page.id,
+      );
+    }
+    if (activeDraftGeneration) {
+      return modalNavSteps.findIndex(
+        (s) => s.kind === "single_draft" && s.generationId === activeDraftGeneration.id,
+      );
+    }
+    if (inspectedItem) {
+      return modalNavSteps.findIndex(
+        (s) => s.kind === "single" && s.item.asset.id === inspectedItem.asset.id,
+      );
+    }
+    return -1;
+  }, [modalNavSteps, activeStack, activeStackPage, activeDraftEntry, activeDraftGeneration, inspectedItem]);
+
+  const stepModalItem = (delta: number) => {
+    if (modalNavSteps.length <= 1 || modalNavIndex < 0) return;
+    const nextStep =
+      modalNavSteps[(modalNavIndex + delta + modalNavSteps.length) % modalNavSteps.length];
+    if (nextStep.kind === "single") {
+      setSelectedStackSeriesId(null);
+      setSelectedPageId(null);
+      setSelectedGenerationId(null);
+      setSelectedItem(nextStep.item);
+    } else if (nextStep.kind === "stack_page") {
+      setSelectedGenerationId(null);
+      setSelectedStackSeriesId(nextStep.seriesId);
+      setSelectedPageId(nextStep.pageId);
+      setSelectedItem(nextStep.item);
+    } else if (nextStep.kind === "series_draft_page") {
+      setSelectedStackSeriesId(null);
+      setSelectedGenerationId(null);
+      setSelectedItem(null);
+      setSelectedPageId(nextStep.pageId);
+    } else {
+      setSelectedStackSeriesId(null);
+      setSelectedPageId(null);
+      setSelectedItem(null);
+      setSelectedGenerationId(nextStep.generationId);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !showInspector ||
+      currentLightboxItem ||
+      refLightbox ||
+      pendingDeleteItem ||
+      pendingDeleteGeneration ||
+      pendingSeriesDelete ||
+      modalNavSteps.length <= 1 ||
+      modalNavIndex < 0
+    ) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepModalItem(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepModalItem(1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    showInspector,
+    currentLightboxItem,
+    refLightbox,
+    pendingDeleteItem,
+    pendingDeleteGeneration,
+    pendingSeriesDelete,
+    modalNavSteps,
+    modalNavIndex,
+  ]);
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      {/* Main Grid */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+          <div className="relative min-w-52 max-w-sm flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="搜索想法、Prompt、模型或套图名称..."
+              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
+              {(
+                [
+                  { id: "all", label: "全部" },
+                  { id: "single", label: "单图" },
+                  { id: "series", label: "套图" },
+                ] as Array<{ id: GalleryFilterType; label: string }>
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilterType(tab.id)}
+                  className={cn(
+                    "rounded px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    filterType === tab.id
+                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <Button
+              size="sm"
+              variant={stackSeries ? "primary" : "secondary"}
+              className="min-w-[106px]"
+              onClick={() => setStackSeries(!stackSeries)}
+              title="切换套图堆叠显示或平铺展开全部单图"
+            >
+              {stackSeries ? (
+                <>
+                  <Layers className="h-3.5 w-3.5" />
+                  按套图堆叠
+                </>
+              ) : (
+                <>
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  展开单图
+                </>
+              )}
+            </Button>
+
+            <Button
+              size="sm"
+              variant={favoritesOnly ? "primary" : "secondary"}
+              onClick={() => setFavoritesOnly(!favoritesOnly)}
+            >
+              <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
+              仅看收藏
+            </Button>
+
+            <span className="min-w-[116px] text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-muted)]">
+              {entries.length} 项 · {items.length} 张图
+            </span>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
+          {entries.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+              <p>作品库暂无匹配记录</p>
+            </div>
+          ) : (
+            <MasonryGrid
+              items={entries}
+              getKey={(entry) => entry.id}
+              minColumnWidth={210}
+              maxColumns={10}
+              gap={12}
+              getItemWeight={(entry) => {
+                if (entry.kind === "single") {
+                  return dimensionsToWeight(entry.item.asset.width, entry.item.asset.height, 1) + 0.35;
+                }
+                if (entry.kind === "series_stack") {
+                  const imgW = entry.coverItem
+                    ? dimensionsToWeight(entry.coverItem.asset.width, entry.coverItem.asset.height, 1)
+                    : 0.75;
+                  return imgW + 0.4;
+                }
+                return 1.1;
+              }}
+              renderItem={(entry) => {
+                if (entry.kind === "series_stack") {
+                  const isSelected = activeStack?.seriesId === entry.seriesId;
+                  const totalPages = entry.pages.length || entry.items.length;
+                  const badgeLabel =
+                    entry.generatedCount === 0
+                      ? `套图 · 0/${totalPages} 待生成`
+                      : entry.generatedCount < totalPages
+                        ? `套图 · ${entry.generatedCount}/${totalPages} 已出图`
+                        : `套图 · ${entry.items.length} 张`;
+
+                  return (
+                    <div
+                      onClick={() => {
+                        setSelectedGenerationId(null);
+                        setSelectedStackSeriesId(entry.seriesId);
+                        const firstPage = entry.pages[0] ?? null;
+                        setSelectedPageId(firstPage?.id ?? null);
+                        const matched =
+                          firstPage?.asset_id && entry.assetMap[firstPage.asset_id]
+                            ? entry.assetMap[firstPage.asset_id]
+                            : entry.coverItem;
+                        setSelectedItem(matched);
+                      }}
+                      className="group relative flex flex-col cursor-pointer"
+                    >
+                      <div className="mx-2 h-1.5 rounded-t-md border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)]" />
+                      <div
+                        className={cn(
+                          "flex flex-1 flex-col overflow-hidden rounded-lg border transition-colors",
+                          isSelected
+                            ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                        )}
+                      >
+                        <div className="relative bg-[var(--bg-canvas)]">
+                          {entry.coverItem ? (
+                            <img
+                              src={vaultAssetUrl(entry.coverItem.asset.thumb_path)}
+                              alt={entry.seriesTitle}
+                              loading="lazy"
+                              style={
+                                entry.coverItem.asset.width && entry.coverItem.asset.height
+                                  ? {
+                                      aspectRatio: `${entry.coverItem.asset.width} / ${entry.coverItem.asset.height}`,
+                                    }
+                                  : undefined
+                              }
+                              className="block h-auto w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 p-4 text-center">
+                              <Layers className="h-6 w-6 text-[var(--text-muted)]" />
+                              <span className="line-clamp-2 text-[11px] text-[var(--text-secondary)]">
+                                {entry.project.topic || entry.seriesTitle}
+                              </span>
+                            </div>
+                          )}
+                          <div className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                            <Layers className="h-3 w-3" />
+                            {badgeLabel}
+                          </div>
+                          <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                            {entry.items.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openLightbox(entry.items, 0);
+                                }}
+                                className="rounded bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
+                                title="套图幻灯片浏览"
+                              >
+                                <Maximize2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleRequestDeleteSeries(entry.seriesId);
+                              }}
+                              className="rounded bg-black/75 p-1 text-white hover:bg-[var(--status-danger)] cursor-pointer"
+                              title="删除整套"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="p-2.5">
+                          <p className="line-clamp-1 text-xs font-medium text-[var(--text-primary)]">
+                            {entry.seriesTitle}
+                          </p>
+                          <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                            <span className="truncate">
+                              {entry.coverItem?.generation.image_model_id || "未生成成图"}
+                            </span>
+                            <span>{formatTimestamp(entry.latestCreatedAt)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (entry.kind === "series_draft_page") {
+                  const isSelected = !activeStack && activeDraftEntry?.page.id === entry.page.id;
+                  return (
+                    <div
+                      onClick={() => {
+                        setSelectedStackSeriesId(null);
+                        setSelectedGenerationId(null);
+                        setSelectedItem(null);
+                        setSelectedPageId(entry.page.id);
+                      }}
+                      className={cn(
+                        "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
+                        isSelected
+                          ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                      )}
+                    >
+                      <div className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-[var(--bg-canvas)] p-3 text-center">
+                        {entry.page.status === "running" ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
+                        ) : (
+                          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                            待生成
+                          </span>
+                        )}
+                        <p className="line-clamp-2 text-[11px] text-[var(--text-muted)]">
+                          {entry.page.prompt || entry.page.title}
+                        </p>
+                        <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white">
+                          {entry.series.title} #{entry.page.page_index + 1}
+                        </span>
+                      </div>
+                      <div className="p-2.5">
+                        <p className="line-clamp-2 text-xs leading-snug text-[var(--text-primary)]">
+                          {entry.page.title}
+                        </p>
+                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                          <span>{PAGE_ROLE_LABELS[entry.page.page_role] || entry.page.page_role}</span>
+                          <span>{formatTimestamp(entry.latestCreatedAt)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (entry.kind === "single_draft") {
+                  const gen = entry.generation;
+                  const isSelected = !activeStack && activeDraftGeneration?.id === gen.id;
+                  const isRunning = gen.status === "running";
+                  return (
+                    <div
+                      onClick={() => {
+                        setSelectedStackSeriesId(null);
+                        setSelectedPageId(null);
+                        setSelectedItem(null);
+                        setSelectedGenerationId(gen.id);
+                      }}
+                      className={cn(
+                        "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
+                        isSelected
+                          ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                      )}
+                    >
+                      <div className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-[var(--bg-canvas)] p-3 text-center">
+                        {isRunning ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
+                        ) : (
+                          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                            {gen.status === "failed" ? "上次失败 · 待生成" : "待生成"}
+                          </span>
+                        )}
+                        <p className="line-clamp-3 text-[11px] text-[var(--text-muted)]">
+                          {gen.raw_prompt || gen.refined_prompt || "未命名配方"}
+                        </p>
+                        {!isRunning && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void regenerateGeneration(gen.id);
+                            }}
+                            className="mt-1 inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                          >
+                            <Play className="h-3 w-3" />
+                            立即生成
+                          </button>
+                        )}
+                      </div>
+                      <div className="p-2.5">
+                        <p className="line-clamp-2 text-xs leading-snug text-[var(--text-primary)]">
+                          {gen.raw_prompt || gen.refined_prompt || "单图待生成配方"}
+                        </p>
+                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                          <span className="truncate">{gen.image_model_id}</span>
+                          <span>{formatTimestamp(gen.created_at)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                const item = entry.item;
+                const isSelected = !activeStack && inspectedItem?.asset.id === item.asset.id;
+                return (
+                  <div
+                    onClick={() => {
+                      setSelectedStackSeriesId(null);
+                      setSelectedPageId(null);
+                      setSelectedGenerationId(null);
+                      setSelectedItem(item);
+                    }}
+                    className={cn(
+                      "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
+                      isSelected
+                        ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                    )}
+                  >
+                    <div className="relative bg-[var(--bg-canvas)]">
+                      <img
+                        src={vaultAssetUrl(item.asset.thumb_path)}
+                        alt={item.generation.raw_prompt}
+                        loading="lazy"
+                        style={
+                          item.asset.width && item.asset.height
+                            ? { aspectRatio: `${item.asset.width} / ${item.asset.height}` }
+                            : undefined
+                        }
+                        className="block h-auto w-full object-cover"
+                      />
+                      {item.series_id && (
+                        <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white">
+                          套图 #{(item.series_page_index ?? 0) + 1}
+                        </span>
+                      )}
+                      <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openLightbox([item], 0);
+                          }}
+                          className="rounded bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
+                          title="大图灯箱"
+                        >
+                          <Maximize2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingDeleteItem(item);
+                          }}
+                          className="rounded bg-black/75 p-1 text-white hover:bg-[var(--status-danger)] cursor-pointer"
+                          title="删除图片"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleFavorite(item.asset.id);
+                        }}
+                        className="absolute left-2 top-2 rounded bg-black/70 p-1 text-white cursor-pointer"
+                      >
+                        <Heart
+                          className={`h-3.5 w-3.5 ${item.asset.is_favorite ? "fill-white" : ""}`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="p-2.5">
+                      <p className="line-clamp-2 text-xs leading-snug text-[var(--text-primary)]">
+                        {item.series_page_title ||
+                          item.generation.raw_prompt ||
+                          item.generation.refined_prompt}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                        <span className="truncate">{item.generation.image_model_id}</span>
+                        <span>{formatTimestamp(item.asset.created_at)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Detail Inspector Modal */}
+      <Dialog
+        open={showInspector}
+        onOpenChange={(open) => {
+          if (!open) closeInspector();
+        }}
+      >
+        <DialogContent className="flex h-[86vh] max-h-[86vh] w-[94vw] max-w-5xl flex-col overflow-hidden p-0">
+          {activeStack ? (
+            <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold">{activeStack.seriesTitle}</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    套图 · 已出图 {activeStack.generatedCount}/
+                    {activeStack.pages.length || activeStack.items.length} 页 · 共{" "}
+                    {activeStack.items.length} 张历史
+                    {modalNavSteps.length > 1 && modalNavIndex >= 0
+                      ? ` · 总览 ${modalNavIndex + 1} / ${modalNavSteps.length}`
+                      : ""}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={activeStack.generatedCount === 0}
+                    onClick={() => void handleExportSeries(activeStack.seriesId)}
+                  >
+                    <Download className="h-3 w-3" />
+                    导出整套
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void handleOpenInSeries(activeStack.seriesId)}
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    在套图打开
+                  </Button>
+                </div>
+              </div>
+
+              {/* Filmstrip of ALL pages in stack (generated + ungenerated) */}
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {activeStack.pages.length > 0
+                  ? activeStack.pages.map((page, idx) => {
+                      const active = activeStackPage?.id === page.id;
+                      return (
+                        <button
+                          key={page.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPageId(page.id);
+                            if (page.asset_id && activeStack.assetMap[page.asset_id]) {
+                              setSelectedItem(activeStack.assetMap[page.asset_id]);
+                            } else {
+                              setSelectedItem(null);
+                            }
+                          }}
+                          className={cn(
+                            "relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border bg-[var(--bg-canvas)] cursor-pointer",
+                            active
+                              ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                              : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
+                          )}
+                          title={page.title}
+                        >
+                          {page.thumb_path ? (
+                            <img
+                              src={vaultAssetUrl(page.thumb_path)}
+                              alt={page.title}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span className="px-1 text-center text-[9px] text-[var(--text-muted)]">
+                              待生成
+                            </span>
+                          )}
+                          <span className="absolute bottom-0 right-0 bg-black/75 px-1 text-[9px] text-white">
+                            #{idx + 1}
+                          </span>
+                          {page.history_assets.length > 1 && (
+                            <span className="absolute left-0 top-0 bg-black/75 px-1 text-[9px] text-white">
+                              ×{page.history_assets.length}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  : activeStack.items.map((pageItem, idx) => {
+                      const active = pageItem.asset.id === inspectedItem?.asset.id;
+                      return (
+                        <button
+                          key={pageItem.asset.id}
+                          type="button"
+                          onClick={() => setSelectedItem(pageItem)}
+                          className={cn(
+                            "relative h-12 w-12 shrink-0 overflow-hidden rounded border cursor-pointer",
+                            active
+                              ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                              : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
+                          )}
+                        >
+                          <img
+                            src={vaultAssetUrl(pageItem.asset.thumb_path)}
+                            alt={pageItem.series_page_title || ""}
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute bottom-0 right-0 bg-black/75 px-1 text-[9px] text-white">
+                            #{idx + 1}
+                          </span>
+                        </button>
+                      );
+                    })}
+              </div>
+            </div>
+          ) : (
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">
+                  {draftPageToShow
+                    ? "套图待生成页面"
+                    : activeDraftGeneration
+                      ? "单图待生成配方"
+                      : "作品配方详情"}
+                </span>
+                {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                  <span className="text-xs text-[var(--text-muted)]">
+                    {modalNavIndex + 1} / {modalNavSteps.length}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {(inspectedItem?.series_id || draftSeriesId) && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      void handleOpenInSeries((inspectedItem?.series_id || draftSeriesId)!)
+                    }
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    所属套图
+                  </Button>
+                )}
+                {inspectedItem && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void toggleFavorite(inspectedItem.asset.id)}
+                  >
+                    <Heart
+                      className={`h-3.5 w-3.5 ${inspectedItem.asset.is_favorite ? "fill-current" : ""}`}
+                    />
+                    {inspectedItem.asset.is_favorite ? "已收藏" : "收藏"}
+                  </Button>
+                )}
+                {(inspectedItem || activeDraftGeneration) && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() =>
+                      handleRemixAndClose(
+                        inspectedItem ? inspectedItem.generation : activeDraftGeneration!,
+                      )
+                    }
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    一键复刻配方
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {inspectedItem ? (
+            <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+              {/* Left: Full Image Preview + History Versions */}
+              <div className="flex min-h-0 flex-col gap-3 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 md:border-b-0 md:border-r">
+                <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                  {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => stepModalItem(-1)}
+                      title="上一张 (←)"
+                      className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                  ) : null}
+
+                  <img
+                    src={vaultAssetUrl(inspectedItem.asset.file_path)}
+                    alt={inspectedItem.generation.raw_prompt}
+                    onClick={() => {
+                      if (activeStack && activeStack.items.length > 0) {
+                        const idx = activeStack.items.findIndex(
+                          (i) => i.asset.id === inspectedItem.asset.id,
+                        );
+                        openLightbox(activeStack.items, idx >= 0 ? idx : 0);
+                      } else {
+                        openLightbox([inspectedItem], 0);
+                      }
+                    }}
+                    title="点击进入全屏灯箱"
+                    className="max-h-full max-w-full cursor-zoom-in rounded object-contain"
+                  />
+
+                  {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => stepModalItem(1)}
+                      title="下一张 (→)"
+                      className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+
+                {/* Per-Item Historical Versions inside Gallery */}
+                {activeStackPage && activeStackPage.history_assets.length > 1 && (
+                  <div className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+                    <div className="mb-2 flex items-center justify-between text-[11px]">
+                      <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
+                        <History className="h-3.5 w-3.5" />
+                        该页历史版本 ({activeStackPage.history_assets.length})
+                      </span>
+                      {inspectedItem.asset.id !== activeStackPage.asset_id && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          className="h-6 px-2 text-[10px]"
+                          onClick={() =>
+                            void (async () => {
+                              await setPageActiveAsset(
+                                activeStackPage.id,
+                                inspectedItem.asset.id,
+                              );
+                              await loadGallery();
+                              pushToast("success", "已将该版本设为该页当前选用图");
+                            })()
+                          }
+                        >
+                          <Check className="h-3 w-3" />
+                          设为当前选用
+                        </Button>
+                      )}
+                    </div>
+                    <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                      {activeStackPage.history_assets.map((hist, idx) => {
+                        const isViewing = hist.asset_id === inspectedItem.asset.id;
+                        const isActiveTake = hist.asset_id === activeStackPage.asset_id;
+                        const ver = activeStackPage.history_assets.length - idx;
+                        const fullHistItem = activeStack?.assetMap[hist.asset_id];
+                        return (
+                          <button
+                            key={hist.asset_id}
+                            type="button"
+                            onClick={() => {
+                              if (fullHistItem) setSelectedItem(fullHistItem);
+                            }}
+                            className={cn(
+                              "relative h-12 w-12 shrink-0 overflow-hidden rounded border cursor-pointer",
+                              isViewing
+                                ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                                : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
+                            )}
+                          >
+                            <img
+                              src={vaultAssetUrl(hist.thumb_path)}
+                              alt={`v${ver}`}
+                              className="h-full w-full object-cover"
+                            />
+                            <span className="absolute bottom-0 left-0 bg-black/75 px-1 text-[9px] text-white">
+                              v{ver}
+                            </span>
+                            {isActiveTake && (
+                              <span className="absolute right-0 top-0 bg-[var(--cta-bg)] px-1 text-[8px] font-semibold text-[var(--cta-text)]">
+                                选用
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Scrollable Metadata + Fixed Actions */}
+              <div className="flex min-h-0 flex-col overflow-hidden bg-[var(--bg-surface)]">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-4 text-xs">
+                  <div className="flex flex-wrap gap-1.5">
+                    {inspectedItem.series_page_title && (
+                      <Badge>
+                        #{(inspectedItem.series_page_index ?? 0) + 1}{" "}
+                        {inspectedItem.series_page_title}
+                      </Badge>
+                    )}
+                    <Badge>{inspectedItem.generation.image_model_id}</Badge>
+                    <Badge>{inspectedItem.generation.image_protocol}</Badge>
+                    {inspectedItem.asset.width && inspectedItem.asset.height && (
+                      <Badge>
+                        {inspectedItem.asset.width} × {inspectedItem.asset.height}
+                      </Badge>
+                    )}
+                    <Badge>{formatBytes(inspectedItem.asset.file_size)}</Badge>
+                    {inspectedItem.generation.duration_ms && (
+                      <Badge>{(inspectedItem.generation.duration_ms / 1000).toFixed(1)}s</Badge>
+                    )}
+                  </div>
+
+                  <ReferenceImagesSection
+                    refs={inspectedRefs}
+                    onPreview={(url, label) => setRefLightbox({ url, label })}
+                  />
+
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      原始想法
+                    </div>
+                    <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 leading-relaxed">
+                      {inspectedItem.generation.raw_prompt || "（无）"}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      完善后生图 Prompt
+                    </div>
+                    <div className="max-h-40 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                      {inspectedItem.generation.refined_prompt || "（直接使用原始想法）"}
+                    </div>
+                  </div>
+
+                  {inspectedTurns.length > 0 && (
+                    <details className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+                      <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--text-secondary)]">
+                        本作品多轮微调记录（{Math.ceil(inspectedTurns.length / 2)} 轮）
+                      </summary>
+                      <div className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                        {inspectedTurns.map((t, idx) => (
+                          <div
+                            key={`${t.created_at}-${idx}`}
+                            className={
+                              t.role === "user"
+                                ? "rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[11px]"
+                                : "rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]"
+                            }
+                          >
+                            <div className="mb-0.5 text-[10px] text-[var(--text-muted)]">
+                              {t.role === "user" ? "你的指令" : "AI 输出"}
+                            </div>
+                            <div className="whitespace-pre-wrap">{t.content}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+
+                  {inspectedItem.generation.source_generation_id && (
+                    <div>
+                      <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                        <GitBranch className="h-3 w-3" />
+                        复刻来源
+                      </div>
+                      {parentLineageItem ? (
+                        <button
+                          type="button"
+                          onClick={() => handleInspectRelatedItem(parentLineageItem)}
+                          className="flex w-full items-center gap-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-left hover:border-[var(--border-strong)] cursor-pointer"
+                        >
+                          <img
+                            src={vaultAssetUrl(parentLineageItem.asset.thumb_path)}
+                            alt={parentLineageItem.generation.raw_prompt}
+                            className="h-10 w-10 shrink-0 rounded object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[11px] font-medium text-[var(--text-primary)]">
+                              {parentLineageItem.generation.raw_prompt ||
+                                parentLineageItem.generation.refined_prompt ||
+                                "查看原作品"}
+                            </div>
+                            <div className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                              {formatTimestamp(parentLineageItem.asset.created_at)} · 点击查看原图
+                            </div>
+                          </div>
+                        </button>
+                      ) : (
+                        <div className="rounded-md border border-dashed border-[var(--border-subtle)] px-2.5 py-2 text-[11px] text-[var(--text-muted)]">
+                          原作品已删除或未在当前筛选结果中
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {derivedLineageItems.length > 0 && (
+                    <div>
+                      <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                        <GitBranch className="h-3 w-3" />
+                        衍生作品（{derivedLineageItems.length}）
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {derivedLineageItems.map((child) => (
+                          <button
+                            key={child.asset.id}
+                            type="button"
+                            onClick={() => handleInspectRelatedItem(child)}
+                            title={child.generation.raw_prompt || child.generation.refined_prompt}
+                            className="group relative h-12 w-12 overflow-hidden rounded border border-[var(--border-subtle)] hover:border-[var(--border-strong)] cursor-pointer"
+                          >
+                            <img
+                              src={vaultAssetUrl(child.asset.thumb_path)}
+                              alt={child.generation.raw_prompt}
+                              className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-105"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      生成参数
+                    </div>
+                    <pre className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                      {JSON.stringify(
+                        JSON.parse(inspectedItem.generation.params_json || "{}"),
+                        null,
+                        2,
+                      )}
+                    </pre>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] p-3">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => handleRemixAndClose(inspectedItem.generation)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    复刻该页配方
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      handleUseAsReference(
+                        inspectedItem.asset.id,
+                        inspectedItem.asset.file_path,
+                        inspectedItem.generation.raw_prompt,
+                      )
+                    }
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    设为参考图
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleCopy(inspectedItem.asset.id)}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    复制图片
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void api.revealAssetInFolder(inspectedItem.asset.id)}
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    打开位置
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      void handleExport(inspectedItem.asset.id, inspectedItem.asset.mime_type)
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    导出原图
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => setPendingDeleteItem(inspectedItem)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    删除该图
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : draftPageToShow && draftSeriesId ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5 text-xs">
+                <div className="relative flex h-44 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-center">
+                  {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => stepModalItem(-1)}
+                      title="上一项 (←)"
+                      className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                  {draftPageToShow.status === "running" ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
+                      <span className="text-[var(--text-secondary)]">正在生成该页...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Badge>
+                        #{draftPageToShow.page_index + 1}{" "}
+                        {PAGE_ROLE_LABELS[draftPageToShow.page_role] || draftPageToShow.page_role}
+                      </Badge>
+                      <span className="text-[var(--text-muted)]">该页面尚未生成图片</span>
+                    </>
+                  )}
+                  {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => stepModalItem(1)}
+                      title="下一项 (→)"
+                      className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                    页面标题
+                  </div>
+                  <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+                    {draftPageToShow.title}
+                  </div>
+                </div>
+
+                {draftPageToShow.copy_text && (
+                  <div>
+                    <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                      画面内文案
+                    </div>
+                    <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+                      {draftPageToShow.copy_text}
+                    </div>
+                  </div>
+                )}
+
+                <ReferenceImagesSection
+                  refs={draftPageRefs}
+                  onPreview={(url, label) => setRefLightbox({ url, label })}
+                />
+
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                    规划 Prompt
+                  </div>
+                  <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                    {draftPageToShow.prompt || "（尚未填写场景 Prompt）"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <Button
+                  size="lg"
+                  variant="primary"
+                  className="w-full"
+                  disabled={draftPageToShow.status === "running"}
+                  onClick={() => void handleGenerateDraftPage(draftPageToShow.id, draftSeriesId)}
+                >
+                  <Play className="h-4 w-4" />
+                  立即生成该页
+                </Button>
+              </div>
+            </div>
+          ) : activeDraftGeneration ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5 text-xs">
+                <div className="relative flex h-44 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-center">
+                  {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => stepModalItem(-1)}
+                      title="上一项 (←)"
+                      className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                  {activeDraftGeneration.status === "running" ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
+                      <span className="text-[var(--text-secondary)]">正在生成图片...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Badge variant={activeDraftGeneration.status === "failed" ? "danger" : "neutral"}>
+                        {activeDraftGeneration.status === "failed" ? "生成失败" : "待生成"}
+                      </Badge>
+                      <span className="text-[var(--text-muted)]">
+                        当前暂无图片，可直接按原配方立即生成
+                      </span>
+                      {activeDraftGeneration.error_message && (
+                        <span className="line-clamp-2 text-[11px] text-[var(--status-danger)]">
+                          {activeDraftGeneration.error_message}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => stepModalItem(1)}
+                      title="下一项 (→)"
+                      className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge>{activeDraftGeneration.image_model_id}</Badge>
+                  <Badge>{activeDraftGeneration.image_protocol}</Badge>
+                </div>
+
+                <ReferenceImagesSection
+                  refs={draftGenerationRefs}
+                  onPreview={(url, label) => setRefLightbox({ url, label })}
+                />
+
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                    原始想法
+                  </div>
+                  <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 leading-relaxed">
+                    {activeDraftGeneration.raw_prompt || "（无）"}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                    完善后生图 Prompt
+                  </div>
+                  <div className="max-h-40 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                    {activeDraftGeneration.refined_prompt || "（直接使用原始想法）"}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
+                    生成参数
+                  </div>
+                  <pre className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                    {JSON.stringify(
+                      JSON.parse(activeDraftGeneration.params_json || "{}"),
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={activeDraftGeneration.status === "running"}
+                  onClick={() => void regenerateGeneration(activeDraftGeneration.id)}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  立即生成
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={activeDraftGeneration.status === "running"}
+                  onClick={() =>
+                    setPendingDeleteGeneration({
+                      assetId: activeDraftGeneration.id,
+                      thumbPath: null,
+                      title:
+                        activeDraftGeneration.raw_prompt ||
+                        activeDraftGeneration.refined_prompt ||
+                        "单图待生成配方",
+                      subtitle: activeDraftGeneration.image_model_id,
+                      dialogTitle: "确认删除配方",
+                      dialogDescription:
+                        "将永久删除该待生成配方记录，之后无法再从此卡片直接重新生成。",
+                      confirmLabel: "确认删除配方",
+                    })
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  删除配方
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Lightbox Modal (supports multi-page navigation) */}
+      <Dialog
+        open={Boolean(currentLightboxItem)}
+        onOpenChange={(open) => {
+          if (!open) closeLightbox();
+        }}
+      >
+        <DialogContent className="max-w-5xl bg-[var(--bg-canvas)] p-3">
+          {currentLightboxItem && (
+            <div className="relative flex flex-col items-center gap-2">
+              <div className="relative flex w-full items-center justify-center">
+                {lightboxItems.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => stepLightbox(-1)}
+                    className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/75 p-2 text-white hover:bg-black cursor-pointer"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                )}
+
+                <img
+                  src={vaultAssetUrl(currentLightboxItem.asset.file_path)}
+                  alt={currentLightboxItem.generation.raw_prompt}
+                  className="max-h-[78vh] w-full object-contain"
+                />
+
+                {lightboxItems.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => stepLightbox(1)}
+                    className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/75 p-2 text-white hover:bg-black cursor-pointer"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                )}
+              </div>
+
+              {lightboxItems.length > 1 && (
+                <div className="text-xs text-[var(--text-secondary)]">
+                  {lightboxIndex + 1} / {lightboxItems.length}
+                  {currentLightboxItem.series_page_title
+                    ? ` · ${currentLightboxItem.series_page_title}`
+                    : ""}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <DeleteAssetDialog
+        item={pendingDeleteItem}
+        deleting={deleting}
+        onCancel={() => setPendingDeleteItem(null)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      <DeleteAssetDialog
+        preview={pendingDeleteGeneration}
+        deleting={deletingGen}
+        onCancel={() => setPendingDeleteGeneration(null)}
+        onConfirm={async (genId) => {
+          setDeletingGen(true);
+          try {
+            await deleteGeneration(genId);
+            setPendingDeleteGeneration(null);
+          } finally {
+            setDeletingGen(false);
+          }
+        }}
+      />
+
+      <DeleteSeriesDialog
+        summary={pendingSeriesDelete}
+        deleting={deletingSeries}
+        onCancel={() => setPendingSeriesDelete(null)}
+        onConfirm={async (seriesId) => {
+          setDeletingSeries(true);
+          try {
+            await deleteSeries(seriesId);
+            if (selectedStackSeriesId === seriesId) {
+              setSelectedStackSeriesId(null);
+              setSelectedPageId(null);
+            }
+            if (selectedItem?.series_id === seriesId) {
+              setSelectedItem(null);
+            }
+            setPendingSeriesDelete(null);
+          } catch {
+            // Error toast is already displayed by store
+          } finally {
+            setDeletingSeries(false);
+          }
+        }}
+      />
+
+      <Dialog
+        open={Boolean(refLightbox)}
+        onOpenChange={(open) => {
+          if (!open) setRefLightbox(null);
+        }}
+      >
+        <DialogContent className="max-w-3xl bg-[var(--bg-canvas)] p-3">
+          {refLightbox && (
+            <div className="flex flex-col items-center gap-2">
+              <img
+                src={refLightbox.url}
+                alt={refLightbox.label}
+                className="max-h-[75vh] w-full object-contain"
+              />
+              <div className="text-xs text-[var(--text-secondary)]">{refLightbox.label}</div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

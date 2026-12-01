@@ -49,7 +49,7 @@ describe("tauri-api URL builders", () => {
       id: "r1",
       role: "subject",
       source: "vault",
-      local_path: "/Users/carl/Library/Application Support/com.imagestudio.app/vault/refs/abc.png",
+      local_path: "/Users/demo/Library/Application Support/com.kadro.app/vault/refs/abc.png",
       pack_id: null,
       pack_item_id: null,
       label: "mac-ref",
@@ -63,7 +63,7 @@ describe("tauri-api URL builders", () => {
 
     const winVaultRef: ReferenceImageSlot = {
       ...macVaultRef,
-      local_path: "C:\\Users\\carl\\AppData\\Roaming\\ImageStudio\\vault\\refs\\abc.png",
+      local_path: "C:\\Users\\demo\\AppData\\Roaming\\Kadro\\vault\\refs\\abc.png",
     };
     expect(referenceSlotThumbUrl(winVaultRef)).toMatch(/vault\/refs\/abc\.png$/);
 

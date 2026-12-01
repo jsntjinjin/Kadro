@@ -3,6 +3,7 @@ name = "kadro"
 version = "0.1.0"
 description = "Cross-platform AI Image Workbench with OpenAI-compatible protocols and external asset packs"
 authors = ["Kadro"]
+license = "MIT"
 edition = "2021"
 
 [lib]

@@ -1,6 +1,6 @@
-# ImageStudio 架构设计文档
+# Kadro 架构设计文档
 
-本文档描述 **ImageStudio**（Phase 1 MVP 及 Phase 2/3 演进预留）的整体技术架构、核心模块职责、数据模型与安全边界。
+本文档描述 **Kadro**（原名 ImageStudio，Phase 1 MVP 及 Phase 2/3 演进预留）的整体技术架构、核心模块职责、数据模型与安全边界。
 
 ---
 

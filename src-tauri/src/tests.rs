@@ -166,12 +166,12 @@ fn test_pack_scanners_and_path_traversal_guard() {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
 
-    // 1. Standard imagestudio-pack.json
+    // 1. Standard kadro-pack.json
     let pack1 = root.join("pack_std");
     fs::create_dir_all(pack1.join("img")).unwrap();
     fs::write(pack1.join("img/pose1.png"), tiny_png_bytes()).unwrap();
     fs::write(
-        pack1.join("imagestudio-pack.json"),
+        pack1.join("kadro-pack.json"),
         json!({
             "id": "std-1",
             "name": "标准姿势包",
@@ -195,7 +195,7 @@ fn test_pack_scanners_and_path_traversal_guard() {
         .to_string(),
     )
     .unwrap();
-    assert_eq!(detect_pack_type(&pack1), "imagestudio");
+    assert_eq!(detect_pack_type(&pack1), "kadro");
     let (scanned_p1, items1) = scan_directory(&pack1, None).unwrap();
     assert_eq!(scanned_p1.name, "标准姿势包");
     assert_eq!(items1.len(), 1); // evil path skipped!
@@ -600,7 +600,7 @@ fn test_sqlite_fts5_packs_and_generation_remix_crud() {
     fs::write(pack_dir.join("img/a.png"), tiny_png_bytes()).unwrap();
     fs::write(pack_dir.join("img/b.png"), tiny_png_bytes()).unwrap();
     fs::write(
-        pack_dir.join("imagestudio-pack.json"),
+        pack_dir.join("kadro-pack.json"),
         json!({
             "id": "p-fts",
             "name": "测试检索包",
@@ -2138,7 +2138,7 @@ fn test_storage_migration_and_portable_ref_resolution() {
     std::fs::write(&sample_ref, tiny_png_bytes()).unwrap();
 
     // Seed data in src_dir: DB, secrets, generated asset, and archived ref image
-    let db = Database::open(&src_dir.path().join("imagestudio.db")).unwrap();
+    let db = Database::open(&src_dir.path().join("kadro.db")).unwrap();
     let vault = FileVault::new(src_dir.path().to_path_buf()).unwrap();
     let secrets = SecretStore::new(src_dir.path().to_path_buf());
 
@@ -2171,11 +2171,11 @@ fn test_storage_migration_and_portable_ref_resolution() {
     copy_data_dir_contents(src_dir.path(), dst_dir.path()).unwrap();
 
     // Verify source still exists (non-destructive)
-    assert!(src_dir.path().join("imagestudio.db").is_file());
+    assert!(src_dir.path().join("kadro.db").is_file());
     assert!(vault.resolve_vault_file(&archived_rel).is_ok());
 
     // Live hot-switch db, vault, secrets to dst_dir
-    db.reopen(&dst_dir.path().join("imagestudio.db")).unwrap();
+    db.reopen(&dst_dir.path().join("kadro.db")).unwrap();
     vault.set_data_dir(dst_dir.path().to_path_buf()).unwrap();
     secrets.set_data_dir(dst_dir.path().to_path_buf());
 
@@ -2305,7 +2305,7 @@ fn test_macos_open_data_dir_handles_dot_app_bundle_name() {
     let root = TempDir::new().unwrap();
 
     // 1. `.app` data dir with `vault/` subdir -> `open -R <dir>/vault`
-    let app_dir_with_vault = root.path().join("case1/com.imagestudio.app");
+    let app_dir_with_vault = root.path().join("case1/com.kadro.app");
     let vault_dir = app_dir_with_vault.join("vault");
     std::fs::create_dir_all(&vault_dir).unwrap();
     assert_eq!(
@@ -2313,10 +2313,10 @@ fn test_macos_open_data_dir_handles_dot_app_bundle_name() {
         vec![OsString::from("-R"), vault_dir.into_os_string()]
     );
 
-    // 2. `.app` data dir with only `imagestudio.db` -> `open -R <dir>/imagestudio.db`
-    let app_dir_with_db = root.path().join("case2/com.imagestudio.app");
+    // 2. `.app` data dir with only `kadro.db` -> `open -R <dir>/kadro.db`
+    let app_dir_with_db = root.path().join("case2/com.kadro.app");
     std::fs::create_dir_all(&app_dir_with_db).unwrap();
-    let db_file = app_dir_with_db.join("imagestudio.db");
+    let db_file = app_dir_with_db.join("kadro.db");
     std::fs::write(&db_file, b"").unwrap();
     assert_eq!(
         build_macos_open_args(&app_dir_with_db),
@@ -2341,7 +2341,7 @@ fn test_storage_migrate_back_to_default_backs_up_existing_db() {
     let custom_dir = TempDir::new().unwrap();
 
     // 1. Seed default_dir with Provider A
-    let db = Database::open(&default_dir.path().join("imagestudio.db")).unwrap();
+    let db = Database::open(&default_dir.path().join("kadro.db")).unwrap();
     let vault = FileVault::new(default_dir.path().to_path_buf()).unwrap();
     let secrets = SecretStore::new(default_dir.path().to_path_buf());
 
@@ -2360,12 +2360,12 @@ fn test_storage_migrate_back_to_default_backs_up_existing_db() {
     )
     .unwrap();
 
-    // 2. Non-destructive migration to custom_dir (default_dir/imagestudio.db remains)
+    // 2. Non-destructive migration to custom_dir (default_dir/kadro.db remains)
     db.checkpoint_wal().unwrap();
     copy_data_dir_contents(default_dir.path(), custom_dir.path()).unwrap();
-    assert!(default_dir.path().join("imagestudio.db").is_file());
+    assert!(default_dir.path().join("kadro.db").is_file());
 
-    db.reopen(&custom_dir.path().join("imagestudio.db")).unwrap();
+    db.reopen(&custom_dir.path().join("kadro.db")).unwrap();
     vault.set_data_dir(custom_dir.path().to_path_buf()).unwrap();
     secrets.set_data_dir(custom_dir.path().to_path_buf());
 
@@ -2385,14 +2385,14 @@ fn test_storage_migrate_back_to_default_backs_up_existing_db() {
     )
     .unwrap();
 
-    // 3. Migrate back from custom_dir to default_dir (which already has old imagestudio.db)
+    // 3. Migrate back from custom_dir to default_dir (which already has old kadro.db)
     db.checkpoint_wal().unwrap();
     copy_data_dir_contents(custom_dir.path(), default_dir.path()).unwrap();
-    db.reopen(&default_dir.path().join("imagestudio.db")).unwrap();
+    db.reopen(&default_dir.path().join("kadro.db")).unwrap();
     vault.set_data_dir(default_dir.path().to_path_buf()).unwrap();
     secrets.set_data_dir(default_dir.path().to_path_buf());
 
-    // Verify backup folder created with old imagestudio.db
+    // Verify backup folder created with old kadro.db
     let backups_dir = default_dir.path().join("backups");
     assert!(backups_dir.is_dir());
     let backup_entries: Vec<_> = std::fs::read_dir(&backups_dir)
@@ -2405,7 +2405,7 @@ fn test_storage_migrate_back_to_default_backs_up_existing_db() {
         .file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| n.starts_with("pre-migrate-")));
-    assert!(backup_sub.join("imagestudio.db").is_file());
+    assert!(backup_sub.join("kadro.db").is_file());
 
     // Verify reopened default_dir DB contains both A and B and secret for B works
     let providers = repo_providers::list_providers(&db, &secrets).unwrap();
@@ -2854,4 +2854,39 @@ fn test_recover_interrupted_jobs_clears_stale_running_records() {
     let reloaded = repo_generations::get_generation_by_id(&db, "gen-stale-running").unwrap();
     assert_eq!(reloaded.status, "cancelled");
     assert!(reloaded.error_message.unwrap_or_default().contains("中断"));
+}
+
+#[test]
+fn test_kadro_pack_json_scan() {
+    let dir = TempDir::new().unwrap();
+    let pack_dir = dir.path().join("my-kadro-pack");
+    std::fs::create_dir_all(pack_dir.join("images")).unwrap();
+    std::fs::write(pack_dir.join("images/a.png"), tiny_png_bytes()).unwrap();
+    std::fs::write(
+        pack_dir.join("kadro-pack.json"),
+        json!({
+            "schema_version": 1,
+            "id": "kadro-demo",
+            "name": "Kadro 标准包",
+            "items": [
+                {
+                    "id": "item-1",
+                    "title": "测试参考图",
+                    "kind": "reference_image",
+                    "role": "subject",
+                    "category": "角色",
+                    "image_path": "images/a.png"
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    assert_eq!(detect_pack_type(&pack_dir), "kadro");
+    let (pack, items) = scan_directory(&pack_dir, None).unwrap();
+    assert_eq!(pack.id, "kadro-demo");
+    assert_eq!(pack.pack_type, "kadro");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].title, "测试参考图");
 }

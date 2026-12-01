@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for ImageStudio main window",
+  "description": "Default capability for Kadro main window",
   "windows": ["main"],
   "permissions": [
     "core:default",

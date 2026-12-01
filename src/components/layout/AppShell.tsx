@@ -68,8 +68,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-col items-center gap-5">
           <img
             src={appLogo}
-            alt="ImageStudio"
-            title="ImageStudio"
+            alt="Kadro"
+            title="Kadro"
             draggable={false}
             className="h-9 w-9 select-none"
           />

@@ -384,7 +384,7 @@ export function GalleryView() {
   const handleExport = async (assetId: string, extHint: string) => {
     const ext = extHint.split("/")[1] || "png";
     const target = await save({
-      defaultPath: `imagestudio-${assetId.slice(0, 8)}.${ext}`,
+      defaultPath: `kadro-${assetId.slice(0, 8)}.${ext}`,
       filters: [{ name: "Image", extensions: [ext, "png", "jpg", "webp"] }],
     });
     if (!target) return;

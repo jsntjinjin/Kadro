@@ -362,7 +362,7 @@ pub struct QuitConfirmPromptEvent {
 pub struct AssetPack {
     pub id: String,
     pub name: String,
-    pub pack_type: String, // "imagestudio" | "ai_pose_gallery" | "handraw_style" | "generic_folder"
+    pub pack_type: String, // "kadro" | "ai_pose_gallery" | "handraw_style" | "generic_folder"
     pub root_path: String,
     pub description: String,
     pub enabled: bool,

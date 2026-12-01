@@ -1,17 +1,17 @@
-# ImageStudio 外挂素材包标准规范 (`imagestudio-pack` v1)
+# Kadro 外挂素材包标准规范 (`kadro-pack` v1)
 
-> 本文档面向**素材包作者**与**自动化 AI Agent**，定义 ImageStudio 通用外挂素材包的目录组织、标准清单格式（`imagestudio-pack.json`）、工作台注入语义、安全边界与打包自检清单。
+> 本文档面向**素材包作者**与**自动化 AI Agent**，定义 Kadro 通用外挂素材包的目录组织、标准清单格式（`kadro-pack.json`）、工作台注入语义、安全边界与打包自检清单。
 
 ---
 
 ## 1. 设计原则
 
-ImageStudio 采用 **「轻本体 + 零拷贝外挂素材包」** 机制：
+Kadro 采用 **「轻本体 + 零拷贝外挂素材包」** 机制：
 
 - **零拷贝原图**：素材包以普通本地文件夹形式保存在磁盘任意位置，挂载时**不会复制原图**，卸载时**不会删除用户原图**。
 - **本地索引与缩略图**：挂载时仅解析清单并写入 SQLite（含 FTS5 全文检索），浏览时按需在 `<data_dir>/pack-thumbs/<pack_id>/` 生成 `320×320` JPEG 缩略图缓存。
 - **两种通用组织模式**：
-  1. **标准素材包（推荐）**：在素材包根目录提供 `imagestudio-pack.json`，支持完整分类、标签、参考角色、多视角附图、提示词片段、视觉配方积木与 SFW 标记。
+  1. **标准素材包（推荐）**：在素材包根目录提供 `kadro-pack.json`，支持完整分类、标签、参考角色、多视角附图、提示词片段、视觉配方积木与 SFW 标记。
   2. **纯图片目录（零配置）**：无清单文件时直接递归扫描图片文件夹，适合快速挂载个人临时参考图集。
 
 ---
@@ -20,7 +20,7 @@ ImageStudio 采用 **「轻本体 + 零拷贝外挂素材包」** 机制：
 
 ```text
 my-creative-pack/
-├── imagestudio-pack.json          # 必填：标准清单文件（放在根目录）
+├── kadro-pack.json                # 必填：标准清单文件（放在根目录）
 └── images/                        # 推荐：所有图片统一放在子目录中
     ├── subjects/
     │   └── hero-01.webp
@@ -36,11 +36,11 @@ my-creative-pack/
         └── editorial-ink.png      # 可选：视觉积木预览图
 ```
 
-> **提示**：根目录放置 `imagestudio-pack.json` 时具有最高识别优先级，内部子目录名称可完全自由组织（不必受限于固定文件夹名）。也兼容根目录使用 `manifest.json`（需包含 `"items": [...]` 数组），但推荐统一命名为 `imagestudio-pack.json`。
+> **提示**：根目录放置 `kadro-pack.json` 时具有最高识别优先级，内部子目录名称可完全自由组织（不必受限于固定文件夹名）。也兼容根目录使用包含 `"items": [...]` 数组的 `manifest.json`，推荐统一命名为 `kadro-pack.json`。
 
 ---
 
-## 3. 标准清单格式 (`imagestudio-pack.json`)
+## 3. 标准清单格式 (`kadro-pack.json`)
 
 ### 3.1 顶层结构
 
@@ -105,7 +105,7 @@ my-creative-pack/
 
 ---
 
-## 5. 完整示例 (`imagestudio-pack.json`)
+## 5. 完整示例 (`kadro-pack.json`)
 
 以下示例涵盖了全部 4 种 `kind`（参考图、画风积木、配色积木、版式积木），可直接作为模板修改：
 
@@ -198,7 +198,7 @@ my-creative-pack/
 
 ## 6. 给人类与 AI Agent 的硬性约束与最佳实践
 
-生成或整理 `imagestudio-pack.json` 时，**必须**满足以下规则，否则会导致挂载失败或条目丢失：
+生成或整理 `kadro-pack.json` 时，**必须**满足以下规则，否则会导致挂载失败或条目丢失：
 
 1. **条目 `id` 必须包内唯一**
    - 后端会将 `<pack_id>:<item.id>` 作为 SQLite 主键写入；**任意两条重复的 `id` 会导致整个素材包挂载事务失败**。
@@ -220,7 +220,7 @@ my-creative-pack/
 6. **SFW / NSFW 标记**
    - 含裸露、成人向或不宜公开展示的参考图**必须**标注 `"is_nsfw": true`；常规内容设为 `false` 或省略。
 7. **增量更新与重新扫描**
-   - 更新目录中的图片或修改 `imagestudio-pack.json` 后，在 ImageStudio「外挂素材库」点击对应素材包卡片的 **「重新扫描」** 即可刷新索引（同一目录路径会复用原素材包 ID）。
+   - 更新目录中的图片或修改 `kadro-pack.json` 后，在 Kadro「外挂素材库」点击对应素材包卡片的 **「重新扫描」** 即可刷新索引（同一目录路径会复用原素材包 ID）。
 
 ---
 
@@ -228,20 +228,20 @@ my-creative-pack/
 
 如果只是临时挂载一个本地图片文件夹而不想写 JSON：
 
-- 直接在「外挂素材库」挂载该目录即可（目录根下不存在 `imagestudio-pack.json` 时自动走此模式）。
+- 直接在「外挂素材库」挂载该目录即可（目录根下不存在 `kadro-pack.json` 时自动走此模式）。
 - 扫描规则：
   - 递归扫描 `.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`（忽略根目录以 `.` 开头的隐藏文件/目录）。
   - 直接父目录名自动作为 `category`（根目录下的图片归入 `未分类`）。
   - 去掉扩展名的文件名自动作为 `title`。
   - 所有条目默认 `kind = "reference_image"`、`role = "general"`、`is_nsfw = false`。
 
-> **何时升级为标准素材包**：只要你需要指定 `role`（人像/姿势/服装/画风）、多视角 `aux_images`、中英文 `tags`、`prompt_snippet`、NSFW 过滤或视觉积木（`style_block` / `color_block` / `layout_block`），就应该在根目录生成 `imagestudio-pack.json`。
+> **何时升级为标准素材包**：只要你需要指定 `role`（人像/姿势/服装/画风）、多视角 `aux_images`、中英文 `tags`、`prompt_snippet`、NSFW 过滤或视觉积木（`style_block` / `color_block` / `layout_block`），就应该在根目录生成 `kadro-pack.json`。
 
 ---
 
 ## 8. 一键自检脚本（交付 / 挂载前推荐运行）
 
-素材包作者或 AI Agent 生成 `imagestudio-pack.json` 后，可在素材包根目录执行以下 Python 脚本校验合规性：
+素材包作者或 AI Agent 生成 `kadro-pack.json` 后，可在素材包根目录执行以下 Python 脚本校验合规性：
 
 ```python
 import json, sys
@@ -251,7 +251,7 @@ VALID_KINDS = {"reference_image", "style_block", "color_block", "layout_block"}
 VALID_ROLES = {"subject", "pose", "clothes", "style", "general"}
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-manifest_path = root / "imagestudio-pack.json"
+manifest_path = root / "kadro-pack.json"
 data = json.loads(manifest_path.read_text(encoding="utf-8"))
 
 errors = []

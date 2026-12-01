@@ -141,7 +141,7 @@ export function StudioAssetPreviewDialog({
     if (!currentItem) return;
     const ext = currentItem.asset.mime_type.split("/")[1] || "png";
     const target = await save({
-      defaultPath: `imagestudio-${currentItem.asset.id.slice(0, 8)}.${ext}`,
+      defaultPath: `kadro-${currentItem.asset.id.slice(0, 8)}.${ext}`,
       filters: [{ name: "Image", extensions: [ext, "png", "jpg", "webp"] }],
     });
     if (!target) return;

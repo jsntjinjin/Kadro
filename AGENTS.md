@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本项目为 **ImageStudio** —— 基于 **Tauri v2（Rust + React 19 + TypeScript + Tailwind CSS v4 + Zustand）** 的跨平台（macOS / Windows）AI 图片创作工作台。
+本项目为 **Kadro**（原名 ImageStudio）—— 基于 **Tauri v2（Rust + React 19 + TypeScript + Tailwind CSS v4 + Zustand）** 的跨平台（macOS / Windows）AI 图片创作工作台。
 
 > **接手开发前**：请先阅读根目录的 [HANDOFF.md](./HANDOFF.md) 获取当前阶段状态、最新测试基线与待办事项；详细架构与素材包协议见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) 与 [docs/EXTERNAL_PACK_SPEC.md](./docs/EXTERNAL_PACK_SPEC.md)。
 

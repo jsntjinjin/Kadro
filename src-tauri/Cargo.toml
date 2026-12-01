@@ -1,12 +1,12 @@
 [package]
-name = "image_studio"
+name = "kadro"
 version = "0.1.0"
 description = "Cross-platform AI Image Workbench with OpenAI-compatible protocols and external asset packs"
-authors = ["ImageStudio"]
+authors = ["Kadro"]
 edition = "2021"
 
 [lib]
-name = "image_studio_lib"
+name = "kadro_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

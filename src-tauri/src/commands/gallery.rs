@@ -140,9 +140,9 @@ fn ensure_no_active_jobs(state: &AppState) -> AppResult<()> {
 
 fn switch_runtime_data_dir(state: &AppState, new_dir: &Path) -> AppResult<()> {
     let prev_dir = state.vault.data_dir();
-    state.db.reopen(&new_dir.join("imagestudio.db"))?;
+    state.db.reopen(&new_dir.join(location::DB_FILENAME))?;
     if let Err(err) = state.vault.set_data_dir(new_dir.to_path_buf()) {
-        let _ = state.db.reopen(&prev_dir.join("imagestudio.db"));
+        let _ = state.db.reopen(&prev_dir.join(location::DB_FILENAME));
         return Err(err);
     }
     state.secrets.set_data_dir(new_dir.to_path_buf());
@@ -261,7 +261,7 @@ pub(crate) fn build_macos_open_args(dir: &Path) -> Vec<OsString> {
         return vec![dir.as_os_str().to_os_string()];
     }
 
-    for candidate_name in ["vault", "imagestudio.db"] {
+    for candidate_name in ["vault", location::DB_FILENAME] {
         let candidate = dir.join(candidate_name);
         if candidate.exists() {
             return vec![OsString::from("-R"), candidate.into_os_string()];

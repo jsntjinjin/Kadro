@@ -10,6 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::StorageLocationInfo;
 
 pub const STORAGE_CONFIG_FILENAME: &str = "storage-location.json";
+pub const DB_FILENAME: &str = "kadro.db";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct StorageLocationConfig {
@@ -60,7 +61,7 @@ pub fn probe_dir_writable(dir: &Path) -> Result<(), String> {
     if !dir.is_dir() {
         return Err("目标路径不是文件夹".to_string());
     }
-    let probe = dir.join(format!(".imagestudio-probe-{}", Uuid::new_v4()));
+    let probe = dir.join(format!(".kadro-probe-{}", Uuid::new_v4()));
     match OpenOptions::new().write(true).create_new(true).open(&probe) {
         Ok(file) => {
             drop(file);
@@ -113,9 +114,9 @@ pub fn resolve_startup_location(default_dir: &Path) -> AppResult<StorageLocation
 }
 
 const STATE_BACKUP_FILES: [&str; 5] = [
-    "imagestudio.db",
-    "imagestudio.db-wal",
-    "imagestudio.db-shm",
+    "kadro.db",
+    "kadro.db-wal",
+    "kadro.db-shm",
     ".vault.key",
     ".secrets.enc",
 ];
@@ -171,20 +172,20 @@ pub fn ensure_same_or_nested_rejected(src_dir: &Path, dst_dir: &Path) -> AppResu
     Ok(())
 }
 
-/// Non-destructively copies `imagestudio.db`, `.vault.key`, `.secrets.enc`,
+/// Non-destructively copies `kadro.db`, `.vault.key`, `.secrets.enc`,
 /// `vault/`, and `pack-thumbs/` from `src_dir` to `dst_dir`.
 pub fn copy_data_dir_contents(src_dir: &Path, dst_dir: &Path) -> AppResult<()> {
     std::fs::create_dir_all(dst_dir)?;
     ensure_same_or_nested_rejected(src_dir, dst_dir)?;
     backup_existing_target_state(dst_dir)?;
 
-    for file_name in ["imagestudio.db", ".vault.key", ".secrets.enc"] {
+    for file_name in [DB_FILENAME, ".vault.key", ".secrets.enc"] {
         let src_file = src_dir.join(file_name);
         if src_file.is_file() {
             let dst_file = dst_dir.join(file_name);
             std::fs::copy(&src_file, &dst_file)?;
             #[cfg(unix)]
-            if file_name != "imagestudio.db" {
+            if file_name != DB_FILENAME {
                 use std::os::unix::fs::PermissionsExt;
                 let _ = std::fs::set_permissions(&dst_file, std::fs::Permissions::from_mode(0o600));
             }

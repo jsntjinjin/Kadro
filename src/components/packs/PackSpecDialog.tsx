@@ -235,7 +235,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-[var(--text-primary)]" />
             <DialogTitle className="text-base">外挂素材包制作规范</DialogTitle>
-            <Badge>imagestudio-pack v1</Badge>
+            <Badge>kadro-pack v1</Badge>
           </div>
           <DialogDescription>
             可直接复制完整 Markdown 规范发给 AI Agent 或协作者，按标准结构生成并自检素材包。
@@ -277,7 +277,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
                   void copyText(
                     "json-example",
                     PACK_SPEC_JSON_EXAMPLE,
-                    "已复制 imagestudio-pack.json 示例模板",
+                    "已复制 kadro-pack.json 示例模板",
                   )
                 }
               >

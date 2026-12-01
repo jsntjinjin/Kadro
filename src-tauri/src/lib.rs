@@ -18,7 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use db::Database;
 use models::{QuitConfirmPromptEvent, StorageLocationInfo};
 use services::job_manager::JobManager;
-use storage::location::resolve_startup_location;
+use storage::location::{resolve_startup_location, DB_FILENAME};
 use storage::protocol::handle_studio_protocol;
 use storage::secrets::SecretStore;
 use storage::vault::FileVault;
@@ -124,16 +124,16 @@ fn confirm_quit_app(app: AppHandle) {
 fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 
-    let quit_item = MenuItemBuilder::with_id("app-quit", "退出 ImageStudio")
+    let quit_item = MenuItemBuilder::with_id("app-quit", "退出 Kadro")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
 
-    let app_submenu = SubmenuBuilder::new(app, "ImageStudio")
-        .item(&PredefinedMenuItem::about(app, Some("关于 ImageStudio"), None)?)
+    let app_submenu = SubmenuBuilder::new(app, "Kadro")
+        .item(&PredefinedMenuItem::about(app, Some("关于 Kadro"), None)?)
         .separator()
         .item(&PredefinedMenuItem::services(app, Some("服务"))?)
         .separator()
-        .item(&PredefinedMenuItem::hide(app, Some("隐藏 ImageStudio"))?)
+        .item(&PredefinedMenuItem::hide(app, Some("隐藏 Kadro"))?)
         .item(&PredefinedMenuItem::hide_others(app, Some("隐藏其他"))?)
         .item(&PredefinedMenuItem::show_all(app, Some("全部显示"))?)
         .separator()
@@ -184,8 +184,8 @@ fn setup_desktop_tray(app: &tauri::App) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let show_item = MenuItemBuilder::with_id("tray-show", "打开 ImageStudio").build(app)?;
-    let quit_item = MenuItemBuilder::with_id("tray-quit", "退出 ImageStudio").build(app)?;
+    let show_item = MenuItemBuilder::with_id("tray-show", "打开 Kadro").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("tray-quit", "退出 Kadro").build(app)?;
     let tray_menu = MenuBuilder::new(app)
         .item(&show_item)
         .separator()
@@ -193,7 +193,7 @@ fn setup_desktop_tray(app: &tauri::App) -> tauri::Result<()> {
         .build()?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
-        .tooltip("ImageStudio")
+        .tooltip("Kadro")
         .menu(&tray_menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -242,7 +242,7 @@ pub fn run() {
             let active_dir = PathBuf::from(&storage_info.active_dir);
             std::fs::create_dir_all(&active_dir)?;
 
-            let db = Arc::new(Database::open(&active_dir.join("imagestudio.db"))?);
+            let db = Arc::new(Database::open(&active_dir.join(DB_FILENAME))?);
             let _ = db.recover_interrupted_jobs();
             let vault = Arc::new(FileVault::new(active_dir.clone())?);
             let secrets = Arc::new(SecretStore::new(active_dir));
@@ -370,7 +370,7 @@ pub fn run() {
             commands::series::export_series_folder,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building ImageStudio");
+        .expect("error while building Kadro");
 
     app.run(|app_handle, event| match event {
         #[cfg(target_os = "macos")]

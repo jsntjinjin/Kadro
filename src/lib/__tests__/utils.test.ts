@@ -949,7 +949,7 @@ import {
 
 describe("packSpec", () => {
   it("loads EXTERNAL_PACK_SPEC.md with a valid JSON manifest example and unique item IDs", () => {
-    expect(PACK_SPEC_MARKDOWN).toContain("imagestudio-pack.json");
+    expect(PACK_SPEC_MARKDOWN).toContain("kadro-pack.json");
     expect(PACK_SPEC_MARKDOWN.toLowerCase()).not.toContain("ai-pose-gallery");
 
     const parsed = JSON.parse(PACK_SPEC_JSON_EXAMPLE) as {

@@ -280,7 +280,7 @@ export interface QuitConfirmPromptEvent {
 export interface AssetPack {
   id: string;
   name: string;
-  pack_type: "imagestudio" | "ai_pose_gallery" | "handraw_style" | "generic_folder";
+  pack_type: "kadro" | "ai_pose_gallery" | "handraw_style" | "generic_folder";
   root_path: string;
   description: string;
   enabled: boolean;

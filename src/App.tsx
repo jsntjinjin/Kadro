@@ -171,7 +171,7 @@ export function App() {
               ⌘Q
             </kbd>
             <div className="space-y-0.5">
-              <div className="font-medium">再次按下 ⌘Q 以退出 ImageStudio</div>
+              <div className="font-medium">再次按下 ⌘Q 以退出 Kadro</div>
               {quitPrompt.activeJobs > 0 && (
                 <div className="text-[11px] text-amber-300">
                   当前有 {quitPrompt.activeJobs} 个后台任务运行中，退出将会中断

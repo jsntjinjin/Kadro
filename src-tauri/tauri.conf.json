@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ImageStudio",
+  "productName": "Kadro",
   "version": "0.1.0",
-  "identifier": "com.imagestudio.app",
+  "identifier": "com.kadro.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ImageStudio",
+        "title": "Kadro",
         "width": 1440,
         "height": 900,
         "minWidth": 1080,

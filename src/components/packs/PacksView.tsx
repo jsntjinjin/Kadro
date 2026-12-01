@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/Primitives";
 
 const PACK_TYPE_LABELS: Record<string, string> = {
-  imagestudio: "标准素材包",
+  kadro: "标准素材包",
   ai_pose_gallery: "Pose 图库",
   handraw_style: "风格配方包",
   generic_folder: "图片目录",
@@ -267,7 +267,7 @@ export function PacksView() {
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
               支持挂载带标准清单{" "}
-              <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">imagestudio-pack.json</code>{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">kadro-pack.json</code>{" "}
               的素材包，或直接选择任意本地图片文件夹。原图零拷贝留在本地，秒级建立 FTS5 全文索引。
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">

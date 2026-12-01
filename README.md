@@ -1,6 +1,6 @@
-# ImageStudio
+# Kadro
 
-跨平台（Windows / macOS）轻量级 AI 图片创作工作台，基于 **Tauri v2（Rust + React 19 + TypeScript）** 构建，聚焦「**OpenAI 兼容协议生图 + Prompt 协议级完善 + 外挂参考素材包 + 本地配方复刻**」。
+跨平台（Windows / macOS）轻量级 AI 图片创作工作台，基于 **Tauri v2（Rust + React 19 + TypeScript）** 构建，聚焦「**OpenAI 兼容协议生图 + Prompt 协议级完善 + 灵感模板库 + 外挂参考素材包 + 本地配方复刻**」。
 
 ## 核心特性
 
@@ -15,7 +15,7 @@
   - **看图反推（Vision）与 `identityGuard` 主体守卫**：拖入参考图可标记角色（主体/人物、姿势、服装、风格、通用），一键反推 Prompt，并在生图时自动追加角色锁定指令。
 - **零拷贝外挂素材包引擎**
   - 主程序不打包海量图片，保持轻量化；支持挂载任意本地文件夹作为外挂素材库。
-  - 自动识别 4 种格式：`imagestudio-pack.json`、`anhao/ai-pose-gallery-zh`、`handraw-style` 以及任意普通图片文件夹。
+  - 标准格式采用 `kadro-pack.json`（完整规范见 [docs/EXTERNAL_PACK_SPEC.md](./docs/EXTERNAL_PACK_SPEC.md)），并兼容 `manifest.json` 及任意普通图片文件夹。
   - Rust 侧建立 SQLite FTS5 全文索引并按需生成 WebP 缩略图缓存，前端通过虚拟滚动流畅浏览万级素材，一键注入参考图槽位或画风积木。
   - 默认开启 **SFW 安全过滤模式**。
 - **套图规划与批量生成（Series Planner）**

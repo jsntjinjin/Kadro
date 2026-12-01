@@ -34,10 +34,10 @@ struct ManifestItem {
 }
 
 pub fn detect_pack_type(root: &Path) -> &'static str {
-    if root.join("imagestudio-pack.json").is_file()
+    if root.join("kadro-pack.json").is_file()
         || (root.join("manifest.json").is_file() && has_manifest_items(&root.join("manifest.json")))
     {
-        return "imagestudio";
+        return "kadro";
     }
     if root.join("data").is_dir() && root.join("img").is_dir() {
         return "ai_pose_gallery";
@@ -76,7 +76,7 @@ pub fn scan_directory(root_path: &Path, existing_id: Option<&str>) -> AppResult<
         .to_string();
 
     let (mut pack_name, mut description, mut pack_id, items) = match pack_type {
-        "imagestudio" => scan_imagestudio_manifest(&canon_root, &folder_name)?,
+        "kadro" => scan_standard_manifest(&canon_root, &folder_name)?,
         "ai_pose_gallery" => {
             let items = scan_ai_pose_gallery(&canon_root)?;
             (
@@ -141,12 +141,12 @@ pub fn scan_directory(root_path: &Path, existing_id: Option<&str>) -> AppResult<
     Ok((pack, normalized_items))
 }
 
-fn scan_imagestudio_manifest(
+fn scan_standard_manifest(
     root: &Path,
     default_name: &str,
 ) -> AppResult<(String, String, Option<String>, Vec<PackItem>)> {
-    let manifest_path = if root.join("imagestudio-pack.json").is_file() {
-        root.join("imagestudio-pack.json")
+    let manifest_path = if root.join("kadro-pack.json").is_file() {
+        root.join("kadro-pack.json")
     } else {
         root.join("manifest.json")
     };

@@ -8,12 +8,15 @@ import {
   Loader2,
   Plus,
   Sparkles,
+  Star,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import {
   extractTemplateVariables,
   parseInspirationRefsJson,
+  parseInspirationSamplesJson,
   parseTagsJson,
   parseVariablesJson,
 } from "@/lib/inspiration-template";
@@ -23,6 +26,7 @@ import { useInspirationStore } from "@/stores/inspirationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
   InspirationRefItem,
+  InspirationSampleImage,
   InspirationTemplate,
   ReferenceImageSlot,
   ReferenceRole,
@@ -69,8 +73,8 @@ export function InspirationEditorDialog({
   const { saveInspiration, saving } = useInspirationStore();
 
   const [title, setTitle] = useState("");
-  const [imagePath, setImagePath] = useState("");
-  const [thumbPath, setThumbPath] = useState("");
+  const [sampleImages, setSampleImages] = useState<InspirationSampleImage[]>([]);
+  const [activeSampleIndex, setActiveSampleIndex] = useState(0);
   const [refImages, setRefImages] = useState<InspirationRefItem[]>([]);
   const [originalPrompt, setOriginalPrompt] = useState("");
   const [templatePrompt, setTemplatePrompt] = useState("");
@@ -117,13 +121,23 @@ export function InspirationEditorDialog({
     return visionModels[0]?.id ?? "";
   }, [visionModels, settings.default_prompt_model_id]);
 
+  const activeSample = sampleImages[activeSampleIndex] ?? sampleImages[0] ?? null;
+  const safeActiveIndex =
+    sampleImages.length > 0 ? Math.min(activeSampleIndex, sampleImages.length - 1) : 0;
+
   useEffect(() => {
     if (!open) return;
     setPasteZone("example");
+    setActiveSampleIndex(0);
     if (editing) {
       setTitle(editing.title);
-      setImagePath(editing.image_path);
-      setThumbPath(editing.thumb_path);
+      setSampleImages(
+        parseInspirationSamplesJson(
+          editing.sample_images_json,
+          editing.image_path,
+          editing.thumb_path,
+        ),
+      );
       setRefImages(parseInspirationRefsJson(editing.reference_images_json));
       setOriginalPrompt(editing.original_prompt);
       setTemplatePrompt(editing.template_prompt);
@@ -137,8 +151,7 @@ export function InspirationEditorDialog({
       setNotes(editing.notes);
     } else {
       setTitle("");
-      setImagePath("");
-      setThumbPath("");
+      setSampleImages([]);
       setRefImages([]);
       setOriginalPrompt("");
       setTemplatePrompt("");
@@ -153,14 +166,49 @@ export function InspirationEditorDialog({
     }
   }, [open, editing]);
 
-  const importExampleFile = async (file: File) => {
+  const appendSampleImages = (incoming: InspirationSampleImage[]) => {
+    if (incoming.length === 0) return;
+    let firstAddedIdx = -1;
+    setSampleImages((prev) => {
+      const next = [...prev];
+      for (const item of incoming) {
+        const existingIdx = next.findIndex((s) => s.image_path === item.image_path);
+        if (existingIdx >= 0) {
+          if (firstAddedIdx < 0) firstAddedIdx = existingIdx;
+          continue;
+        }
+        if (firstAddedIdx < 0) firstAddedIdx = next.length;
+        next.push(item);
+      }
+      return next;
+    });
+    if (firstAddedIdx >= 0) {
+      setActiveSampleIndex(firstAddedIdx);
+    }
+  };
+
+  const importExampleFiles = async (files: File[]) => {
+    const imageFiles = files.filter(
+      (f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name),
+    );
+    if (imageFiles.length === 0) return;
     setUploadingExample(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      const archived = await api.importInspirationImageBase64(dataUrl, file.type || null);
-      setImagePath(archived.image_path);
-      setThumbPath(archived.thumb_path);
-      pushToast("success", "模板示例图已保存");
+      const added: InspirationSampleImage[] = [];
+      for (const file of imageFiles) {
+        const dataUrl = await readFileAsDataUrl(file);
+        const archived = await api.importInspirationImageBase64(dataUrl, file.type || null);
+        added.push({
+          id: crypto.randomUUID(),
+          image_path: archived.image_path,
+          thumb_path: archived.thumb_path,
+        });
+      }
+      appendSampleImages(added);
+      pushToast(
+        "success",
+        added.length > 1 ? `已添加 ${added.length} 张模板示例图` : "模板示例图已添加",
+      );
     } catch (err) {
       pushToast("error", `导入示例图失败: ${String(err)}`);
     } finally {
@@ -200,43 +248,84 @@ export function InspirationEditorDialog({
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
+      const files: File[] = [];
       for (const item of Array.from(items)) {
         if (item.type.startsWith("image/")) {
           const file = item.getAsFile();
-          if (file) {
-            e.preventDefault();
-            if (pasteZoneRef.current === "refs") {
-              void importRefFile(file);
-            } else {
-              void importExampleFile(file);
-            }
-          }
-          break;
+          if (file) files.push(file);
         }
+      }
+      if (files.length === 0) return;
+      e.preventDefault();
+      if (pasteZoneRef.current === "refs") {
+        for (const file of files) {
+          void importRefFile(file);
+        }
+      } else {
+        void importExampleFiles(files);
       }
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, [open]);
 
-  const handlePickExampleFile = async () => {
+  const handlePickExampleFiles = async () => {
     const selected = await openFileDialog({
-      multiple: false,
+      multiple: true,
       title: "选择模板示例图",
       filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
     });
-    if (typeof selected !== "string" || !selected) return;
+    const paths = Array.isArray(selected)
+      ? selected
+      : typeof selected === "string" && selected
+        ? [selected]
+        : [];
+    if (paths.length === 0) return;
     setUploadingExample(true);
     try {
-      const archived = await api.importInspirationImagePath(selected);
-      setImagePath(archived.image_path);
-      setThumbPath(archived.thumb_path);
-      pushToast("success", "模板示例图已导入");
+      const added: InspirationSampleImage[] = [];
+      for (const p of paths) {
+        const archived = await api.importInspirationImagePath(p);
+        added.push({
+          id: crypto.randomUUID(),
+          image_path: archived.image_path,
+          thumb_path: archived.thumb_path,
+        });
+      }
+      appendSampleImages(added);
+      pushToast(
+        "success",
+        added.length > 1 ? `已添加 ${added.length} 张模板示例图` : "模板示例图已导入",
+      );
     } catch (err) {
       pushToast("error", `导入示例图失败: ${String(err)}`);
     } finally {
       setUploadingExample(false);
     }
+  };
+
+  const handleRemoveSampleAt = (index: number) => {
+    setSampleImages((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      setActiveSampleIndex((curr) => {
+        if (next.length === 0) return 0;
+        if (curr >= next.length) return next.length - 1;
+        if (index < curr) return curr - 1;
+        return curr;
+      });
+      return next;
+    });
+  };
+
+  const handleSetSampleAsCover = (index: number) => {
+    if (index <= 0) return;
+    setSampleImages((prev) => {
+      if (index >= prev.length) return prev;
+      const target = prev[index];
+      return [target, ...prev.filter((_, i) => i !== index)];
+    });
+    setActiveSampleIndex(0);
+    pushToast("success", "已设为封面示例图");
   };
 
   const handlePickRefFiles = async () => {
@@ -283,26 +372,29 @@ export function InspirationEditorDialog({
   };
 
   const handleReuseExampleAsRef = () => {
-    if (!imagePath) return;
-    if (refImages.some((r) => r.image_path === imagePath)) {
-      pushToast("info", "该示例图已在参考图列表中");
+    if (!activeSample) return;
+    if (refImages.some((r) => r.image_path === activeSample.image_path)) {
+      pushToast("info", "当前示例图已在参考图列表中");
       return;
     }
     setRefImages((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
-        image_path: imagePath,
-        thumb_path: thumbPath || imagePath,
+        image_path: activeSample.image_path,
+        thumb_path: activeSample.thumb_path || activeSample.image_path,
         role: "style",
-        label: title.trim() || "示例图参考",
+        label:
+          sampleImages.length > 1
+            ? `${title.trim() || "示例图参考"} #${safeActiveIndex + 1}`
+            : title.trim() || "示例图参考",
       },
     ]);
-    pushToast("success", "已将示例图添加到参考图列表");
+    pushToast("success", "已将当前示例图添加到参考图列表");
   };
 
   const handleReversePrompt = async () => {
-    if (!imagePath) {
+    if (!activeSample) {
       pushToast("error", "请先上传模板示例图");
       return;
     }
@@ -316,7 +408,7 @@ export function InspirationEditorDialog({
         id: "inspiration-reverse-tmp",
         role: "style",
         source: "vault",
-        local_path: imagePath,
+        local_path: activeSample.image_path,
         pack_id: null,
         pack_item_id: null,
         label: title || "模板示例图",
@@ -380,11 +472,13 @@ export function InspirationEditorDialog({
       .map((t) => t.trim())
       .filter(Boolean);
     try {
+      const coverSample = sampleImages[0];
       await saveInspiration({
         id: editing?.id ?? null,
         title,
-        image_path: imagePath,
-        thumb_path: thumbPath,
+        image_path: coverSample?.image_path ?? "",
+        thumb_path: coverSample?.thumb_path ?? "",
+        sample_images_json: JSON.stringify(sampleImages),
         reference_images_json: JSON.stringify(refImages),
         original_prompt: originalPrompt,
         template_prompt: templatePrompt,
@@ -419,13 +513,13 @@ export function InspirationEditorDialog({
         <div className="grid grid-cols-1 gap-5 text-xs md:grid-cols-12">
           {/* Left Column: Example Preview Image, Optional Reference Images & Metadata */}
           <div className="space-y-3 md:col-span-5">
-            {/* Example Preview Image */}
+            {/* Example Preview Images */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  模板示例图（效果预览）
+                  模板示例图（效果预览{sampleImages.length > 0 ? ` · ${sampleImages.length} 张` : ""}）
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">仅作预览，不自动作参考图</span>
+                <span className="text-[10px] text-[var(--text-muted)]">支持多图，仅作预览</span>
               </div>
               <div
                 onClick={() => setPasteZone("example")}
@@ -438,8 +532,8 @@ export function InspirationEditorDialog({
                   e.preventDefault();
                   setExampleDragOver(false);
                   setPasteZone("example");
-                  const file = e.dataTransfer?.files?.[0];
-                  if (file) void importExampleFile(file);
+                  const files = Array.from(e.dataTransfer?.files ?? []);
+                  if (files.length > 0) void importExampleFiles(files);
                 }}
                 className={`relative overflow-hidden rounded-lg border border-dashed p-3 transition-colors ${
                   exampleDragOver
@@ -449,24 +543,88 @@ export function InspirationEditorDialog({
                       : "border-[var(--border-strong)] bg-[var(--bg-canvas)]"
                 }`}
               >
-                {imagePath ? (
+                {activeSample ? (
                   <div className="space-y-2">
-                    <div className="aspect-[4/3] w-full overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                       <img
-                        src={vaultAssetUrl(thumbPath || imagePath)}
+                        src={vaultAssetUrl(activeSample.thumb_path || activeSample.image_path)}
                         alt={title || "示例图预览"}
                         className="h-full w-full object-contain"
                       />
+                      {sampleImages.length > 1 && (
+                        <>
+                          {safeActiveIndex === 0 && (
+                            <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
+                              封面
+                            </span>
+                          )}
+                          <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] tabular-nums text-white">
+                            {safeActiveIndex + 1} / {sampleImages.length}
+                          </span>
+                        </>
+                      )}
                     </div>
+
+                    {sampleImages.length > 1 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {sampleImages.map((sample, idx) => {
+                          const isSelected = idx === safeActiveIndex;
+                          return (
+                            <div
+                              key={sample.id}
+                              className={`group relative h-12 w-12 overflow-hidden rounded-md border transition-colors ${
+                                isSelected
+                                  ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                                  : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setActiveSampleIndex(idx)}
+                                className="h-full w-full cursor-pointer"
+                                title={idx === 0 ? "封面示例图" : `查看第 ${idx + 1} 张示例图`}
+                              >
+                                <img
+                                  src={vaultAssetUrl(sample.thumb_path || sample.image_path)}
+                                  alt={`示例图 ${idx + 1}`}
+                                  className="h-full w-full object-cover"
+                                />
+                              </button>
+                              {idx === 0 && (
+                                <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/70 text-center text-[9px] leading-tight text-white">
+                                  封面
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemoveSampleAt(idx);
+                                }}
+                                title="移除此示例图"
+                                className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-white opacity-0 transition-opacity hover:bg-[var(--status-danger)] group-hover:opacity-100 cursor-pointer"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Button
                         size="sm"
                         variant="secondary"
                         disabled={uploadingExample}
-                        onClick={() => void handlePickExampleFile()}
+                        onClick={() => void handlePickExampleFiles()}
                       >
-                        <Upload className="h-3 w-3" />
-                        更换示例图
+                        {uploadingExample ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Plus className="h-3 w-3" />
+                        )}
+                        添加示例图
                       </Button>
                       <Button
                         size="sm"
@@ -475,7 +633,7 @@ export function InspirationEditorDialog({
                         onClick={() => void handleReversePrompt()}
                         title={
                           preferredVisionModelId
-                            ? "用 Vision 模型反推 Prompt"
+                            ? "用 Vision 模型反推当前示例图的 Prompt"
                             : "需先配置 Vision 模型"
                         }
                       >
@@ -486,14 +644,23 @@ export function InspirationEditorDialog({
                         )}
                         AI 以图反推
                       </Button>
+                      {safeActiveIndex > 0 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleSetSampleAsCover(safeActiveIndex)}
+                          title="将当前示例图设为卡片封面"
+                        >
+                          <Star className="h-3 w-3" />
+                          设为封面
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
                         className="ml-auto text-[var(--status-danger)]"
-                        onClick={() => {
-                          setImagePath("");
-                          setThumbPath("");
-                        }}
+                        onClick={() => handleRemoveSampleAt(safeActiveIndex)}
+                        title="移除当前示例图"
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
@@ -507,17 +674,17 @@ export function InspirationEditorDialog({
                       <ImagePlus className="h-6 w-6 text-[var(--text-muted)]" />
                     )}
                     <div className="font-medium text-[var(--text-primary)]">
-                      粘贴、拖拽或选择示例效果图
+                      粘贴、拖拽或选择示例效果图（支持多张）
                     </div>
                     <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
                       <ClipboardPaste className="h-3 w-3" />
-                      <span>选中此区域后 Cmd+V 粘贴设为示例图</span>
+                      <span>选中此区域后 Cmd+V 可连续追加多张示例图</span>
                     </div>
                     <Button
                       size="sm"
                       variant="secondary"
                       disabled={uploadingExample}
-                      onClick={() => void handlePickExampleFile()}
+                      onClick={() => void handlePickExampleFiles()}
                       className="mt-1"
                     >
                       <Upload className="h-3 w-3" />
@@ -563,15 +730,15 @@ export function InspirationEditorDialog({
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  {imagePath && (
+                  {activeSample && (
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={handleReuseExampleAsRef}
-                      title="把上方示例图加入参考图列表"
+                      title="把当前预览的示例图加入参考图列表"
                     >
                       <CopyPlus className="h-3 w-3" />
-                      复用示例图
+                      复用当前示例图
                     </Button>
                   )}
                   <Button

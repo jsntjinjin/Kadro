@@ -1,7 +1,7 @@
 # HANDOFF.md
 
 > 本文档记录 **ImageStudio** 当前迭代的真实状态与交接快照；项目长期规范与目录地图请见 [AGENTS.md](./AGENTS.md)。
-> 最后更新：2026-11-30
+> 最后更新：2026-12-01
 
 ---
 
@@ -9,9 +9,10 @@
 
 - **项目版本**：`0.1.0`（`package.json` / `src-tauri/Cargo.toml` / `src-tauri/tauri.conf.json`）
 - **版本控制状态**：已初始化本地 Git 仓库（`main` 分支，尚未配置远端仓库）。
-- **验证状态（2026-11-30 实测全部通过）**：
+- **验证状态（2026-12-01 实测全部通过）**：
   - `pnpm typecheck`：0 errors
-  - `pnpm test`：1 test file，**27 / 27 passed**（`src/lib/__tests__/utils.test.ts`）
+  - `pnpm test`：1 test file，**30 / 30 passed**（`src/lib/__tests__/utils.test.ts`）
+  - `pnpm build`：通过
   - `cargo test --manifest-path src-tauri/Cargo.toml`：**32 / 32 passed**
 
 ---
@@ -37,11 +38,11 @@
    - 支持**一键复刻（Remix）**回创作台并追踪 `source_generation_id`（删除中间代记录时自动将子记录重挂至祖先）。
    - 支持未生成/失败草稿记录展示与一键重新生成，删除单张资产时保留其未生成配方记录。
 5. **灵感模板库（`inspirations`）**
-   - 收藏参考图与 Prompt，支持本地路径或 Base64 粘贴归档（上限 25MB）、多参考图列表、收藏与使用次数统计。
+   - 收藏示例图与 Prompt，支持本地路径或 Base64 粘贴归档（上限 25MB）、**多张示例图**（`sample_images_json`，支持多选/拖拽/连贴、设为封面、卡片内翻页与套用时多选复用）、多参考图列表、收藏与使用次数统计。
    - 支持 `{{变量}}` 参数化模板、AI 自动提取标题/分类/标签/变量，以及一键套用（替换或追加）到创作台。
 6. **零拷贝外挂素材库（`packs`）**
-   - 支持挂载本地目录，自动识别 `imagestudio-pack.json`、`ai-pose-gallery-zh`、`handraw-style` 及普通图片目录。
-   - SQLite FTS5 全文搜索、按需并发生成 WebP 缩略图缓存、SFW 过滤、虚拟滚动与创作台右侧快捷抽屉。
+   - 支持挂载本地目录，标准格式以 `imagestudio-pack.json` 为主（完整通用规范见 [docs/EXTERNAL_PACK_SPEC.md](./docs/EXTERNAL_PACK_SPEC.md)，左侧边栏底部内置「素材包制作规范」查看与一键复制弹窗），同时兼容普通图片目录及历史格式。
+   - SQLite FTS5 全文搜索、按需并发生成 320px JPEG 缩略图缓存、SFW 过滤、虚拟滚动与创作台右侧快捷抽屉。
 
 ---
 

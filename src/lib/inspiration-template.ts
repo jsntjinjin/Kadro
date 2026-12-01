@@ -1,4 +1,9 @@
-import type { InspirationRefItem, ReferenceRole, TemplateVariable } from "@/types";
+import type {
+  InspirationRefItem,
+  InspirationSampleImage,
+  ReferenceRole,
+  TemplateVariable,
+} from "@/types";
 
 export function extractTemplateVariables(
   templatePrompt: string,
@@ -97,4 +102,46 @@ export function parseInspirationRefsJson(raw: string): InspirationRefItem[] {
   } catch {
     return [];
   }
+}
+
+export function parseInspirationSamplesJson(
+  raw: string | null | undefined,
+  fallbackImagePath?: string | null,
+  fallbackThumbPath?: string | null,
+): InspirationSampleImage[] {
+  const result: InspirationSampleImage[] = [];
+  const seen = new Set<string>();
+
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        parsed.forEach((item, idx) => {
+          if (!item || typeof item !== "object") return;
+          const obj = item as Record<string, unknown>;
+          const image_path = String(obj.image_path ?? "").trim();
+          if (!image_path || seen.has(image_path)) return;
+          seen.add(image_path);
+          result.push({
+            id: String(obj.id ?? "").trim() || `sample-${idx}`,
+            image_path,
+            thumb_path: String(obj.thumb_path ?? "").trim() || image_path,
+          });
+        });
+      }
+    } catch {
+      // Fall through to fallback cover image
+    }
+  }
+
+  const fbImg = (fallbackImagePath ?? "").trim();
+  if (result.length === 0 && fbImg) {
+    result.push({
+      id: "cover",
+      image_path: fbImg,
+      thumb_path: (fallbackThumbPath ?? "").trim() || fbImg,
+    });
+  }
+
+  return result;
 }

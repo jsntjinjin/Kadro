@@ -457,6 +457,7 @@ describe("groupGalleryEntries", () => {
 import {
   extractTemplateVariables,
   parseInspirationRefsJson,
+  parseInspirationSamplesJson,
   renderTemplatePrompt,
 } from "../inspiration-template";
 
@@ -499,6 +500,30 @@ describe("inspiration template variables", () => {
       { id: "1", image_path: "refs/a.png", thumb_path: "refs/a.png", role: "pose", label: "站姿" },
       { id: "ref-1", image_path: "refs/b.png", thumb_path: "refs/b.png", role: "style", label: "参考图" },
     ]);
+  });
+
+  it("parses and deduplicates multiple sample images and falls back to legacy cover image", () => {
+    const multi = parseInspirationSamplesJson(
+      JSON.stringify([
+        { id: "s1", image_path: "refs/1.png", thumb_path: "thumbs/refs/1.webp" },
+        { id: "s1-dup", image_path: "refs/1.png", thumb_path: "thumbs/refs/1.webp" },
+        { image_path: "refs/2.png" },
+        { image_path: "" },
+      ]),
+      "refs/fallback.png",
+      "thumbs/refs/fallback.webp",
+    );
+    expect(multi).toEqual([
+      { id: "s1", image_path: "refs/1.png", thumb_path: "thumbs/refs/1.webp" },
+      { id: "sample-2", image_path: "refs/2.png", thumb_path: "refs/2.png" },
+    ]);
+
+    const legacy = parseInspirationSamplesJson("[]", "refs/legacy.png", "thumbs/refs/legacy.webp");
+    expect(legacy).toEqual([
+      { id: "cover", image_path: "refs/legacy.png", thumb_path: "thumbs/refs/legacy.webp" },
+    ]);
+
+    expect(parseInspirationSamplesJson("[]", "", "")).toEqual([]);
   });
 });
 
@@ -913,5 +938,35 @@ describe("studioStore.syncDefaultModels", () => {
     useStudioStore.getState().resetStudio();
     expect(useStudioStore.getState().sourceGenerationId).toBeNull();
     expect(useStudioStore.getState().sourceGenerationLabel).toBeNull();
+  });
+});
+
+import {
+  PACK_SPEC_JSON_EXAMPLE,
+  PACK_SPEC_MARKDOWN,
+  parseMarkdownBlocks,
+} from "@/lib/packSpec";
+
+describe("packSpec", () => {
+  it("loads EXTERNAL_PACK_SPEC.md with a valid JSON manifest example and unique item IDs", () => {
+    expect(PACK_SPEC_MARKDOWN).toContain("imagestudio-pack.json");
+    expect(PACK_SPEC_MARKDOWN.toLowerCase()).not.toContain("ai-pose-gallery");
+
+    const parsed = JSON.parse(PACK_SPEC_JSON_EXAMPLE) as {
+      items: Array<{ id: string; title: string }>;
+    };
+    expect(Array.isArray(parsed.items)).toBe(true);
+    expect(parsed.items.length).toBeGreaterThanOrEqual(4);
+    const ids = parsed.items.map((it) => it.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("parses headings, tables, lists, and fenced code blocks from the spec markdown", () => {
+    const blocks = parseMarkdownBlocks(PACK_SPEC_MARKDOWN);
+    expect(blocks.some((b) => b.type === "heading" && b.level === 1)).toBe(true);
+    expect(blocks.some((b) => b.type === "table" && b.headers.length >= 3)).toBe(true);
+    expect(blocks.some((b) => b.type === "code" && b.lang === "json")).toBe(true);
+    expect(blocks.some((b) => b.type === "code" && b.lang === "python")).toBe(true);
+    expect(blocks.some((b) => b.type === "list")).toBe(true);
   });
 });

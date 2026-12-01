@@ -480,6 +480,12 @@ export interface TemplateVariable {
   default_value: string;
 }
 
+export interface InspirationSampleImage {
+  id: string;
+  image_path: string;
+  thumb_path: string;
+}
+
 export interface InspirationRefItem {
   id: string;
   image_path: string;
@@ -493,6 +499,7 @@ export interface InspirationTemplate {
   title: string;
   image_path: string;
   thumb_path: string;
+  sample_images_json: string;
   reference_images_json: string;
   original_prompt: string;
   template_prompt: string;
@@ -516,6 +523,7 @@ export interface InspirationTemplateInput {
   title: string;
   image_path: string;
   thumb_path: string;
+  sample_images_json?: string;
   reference_images_json: string;
   original_prompt: string;
   template_prompt: string;

@@ -611,6 +611,8 @@ pub struct InspirationTemplate {
     pub image_path: String,
     pub thumb_path: String,
     #[serde(default = "default_empty_json_array")]
+    pub sample_images_json: String,
+    #[serde(default = "default_empty_json_array")]
     pub reference_images_json: String,
     pub original_prompt: String,
     pub template_prompt: String,
@@ -635,6 +637,8 @@ pub struct InspirationTemplateInput {
     pub title: String,
     pub image_path: String,
     pub thumb_path: String,
+    #[serde(default = "default_empty_json_array")]
+    pub sample_images_json: String,
     #[serde(default = "default_empty_json_array")]
     pub reference_images_json: String,
     pub original_prompt: String,

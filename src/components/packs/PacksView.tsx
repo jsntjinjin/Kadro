@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Eye, FolderPlus, Plus, RefreshCw, Search, Shield, Trash2 } from "lucide-react";
+import { BookOpen, Eye, FolderPlus, Plus, RefreshCw, Search, Shield, Trash2 } from "lucide-react";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
 import { usePackStore } from "@/stores/packStore";
@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
 import type { PackItem } from "@/types";
 import { PackItemDetailDialog } from "@/components/packs/PackItemDetailDialog";
+import { PackSpecDialog } from "@/components/packs/PackSpecDialog";
 import { Button } from "@/components/ui/Button";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
 import {
@@ -53,6 +54,7 @@ export function PacksView() {
   } = usePackStore();
 
   const [detailItem, setDetailItem] = useState<PackItem | null>(null);
+  const [specOpen, setSpecOpen] = useState(false);
   const didMountSearchRef = useRef(false);
 
   useEffect(() => {
@@ -189,6 +191,19 @@ export function PacksView() {
             </div>
           ))}
         </div>
+
+        <div className="shrink-0 border-t border-[var(--border-subtle)] p-3">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="w-full"
+            onClick={() => setSpecOpen(true)}
+            title="查看并复制外挂素材包标准规范（适合发给协作者或 AI Agent）"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            素材包制作规范
+          </Button>
+        </div>
       </aside>
 
       {/* Right Searchable Virtualized Grid */}
@@ -251,14 +266,20 @@ export function PacksView() {
         {packs.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-              支持直接挂载本地下载的 <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">ai-pose-gallery-zh</code>、
-              <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">handraw-style</code>、标准
-              <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">imagestudio-pack.json</code> 或任意普通图片文件夹。原图零拷贝留在本地，秒级建立 FTS5 索引。
+              支持挂载带标准清单{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">imagestudio-pack.json</code>{" "}
+              的素材包，或直接选择任意本地图片文件夹。原图零拷贝留在本地，秒级建立 FTS5 全文索引。
             </p>
-            <Button variant="primary" onClick={() => void handleMountFolder()}>
-              <FolderPlus className="h-4 w-4" />
-              选择本地文件夹挂载
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button variant="primary" onClick={() => void handleMountFolder()}>
+                <FolderPlus className="h-4 w-4" />
+                选择本地文件夹挂载
+              </Button>
+              <Button variant="secondary" onClick={() => setSpecOpen(true)}>
+                <BookOpen className="h-4 w-4" />
+                查看制作规范
+              </Button>
+            </div>
           </div>
         ) : (
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
@@ -417,6 +438,8 @@ export function PacksView() {
         onSelectTag={(tag) => setSearch(tag)}
         injectLabel="用图"
       />
+
+      <PackSpecDialog open={specOpen} onOpenChange={setSpecOpen} />
     </div>
   );
 }

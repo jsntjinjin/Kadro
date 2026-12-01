@@ -89,7 +89,6 @@ html[data-font-size="comfortable"] {
 
 * {
   box-sizing: border-box;
-  overscroll-behavior: none;
 }
 
 html,

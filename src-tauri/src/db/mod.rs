@@ -302,6 +302,7 @@ impl Database {
                   title TEXT NOT NULL,
                   image_path TEXT DEFAULT '',
                   thumb_path TEXT DEFAULT '',
+                  sample_images_json TEXT DEFAULT '[]',
                   reference_images_json TEXT DEFAULT '[]',
                   original_prompt TEXT DEFAULT '',
                   template_prompt TEXT DEFAULT '',
@@ -333,6 +334,7 @@ impl Database {
             ensure_column_exists(conn, "generations", "series_page_id", "TEXT")?;
             ensure_column_exists(conn, "generations", "source_generation_id", "TEXT")?;
             ensure_column_exists(conn, "assets", "series_page_id", "TEXT")?;
+            ensure_column_exists(conn, "inspiration_templates", "sample_images_json", "TEXT DEFAULT '[]'")?;
             ensure_column_exists(conn, "inspiration_templates", "reference_images_json", "TEXT DEFAULT '[]'")?;
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_generations_series ON generations(series_id)",

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Edit3,
   ExternalLink,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   parseInspirationRefsJson,
+  parseInspirationSamplesJson,
   parseTagsJson,
   parseVariablesJson,
   renderTemplatePrompt,
@@ -23,7 +26,7 @@ import { vaultAssetUrl } from "@/lib/tauri-api";
 import { useInspirationStore } from "@/stores/inspirationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
-import type { InspirationTemplate } from "@/types";
+import type { InspirationSampleImage, InspirationTemplate } from "@/types";
 import { Button } from "@/components/ui/Button";
 import {
   Dialog,
@@ -60,6 +63,7 @@ export function InspirationsView() {
   const [applyingItem, setApplyingItem] = useState<InspirationTemplate | null>(null);
   const [pendingDelete, setPendingDelete] = useState<InspirationTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [cardSampleIndex, setCardSampleIndex] = useState<Record<string, number>>({});
 
   const didMountRef = useRef(false);
 
@@ -106,7 +110,10 @@ export function InspirationsView() {
     pushToast("success", `已套用 Prompt「${item.title}」到创作台`);
   };
 
-  const handleQuickRefOnly = (item: InspirationTemplate) => {
+  const handleQuickRefOnly = (
+    item: InspirationTemplate,
+    activeSample?: InspirationSampleImage | null,
+  ) => {
     const refs = parseInspirationRefsJson(item.reference_images_json);
     if (refs.length > 0) {
       applyInspirationToStudio({
@@ -121,11 +128,12 @@ export function InspirationsView() {
       pushToast("success", `已将 ${refs.length} 张参考图加入创作台`);
       return;
     }
-    if (!item.image_path) return;
+    const targetPath = activeSample?.image_path || item.image_path;
+    if (!targetPath) return;
     applyInspirationToStudio({
       refImages: [
         {
-          imagePath: item.image_path,
+          imagePath: targetPath,
           label: item.title || "示例图参考",
           role: item.default_ref_role || "style",
         },
@@ -280,14 +288,23 @@ export function InspirationsView() {
               const tags = parseTagsJson(item.tags_json);
               const vars = parseVariablesJson(item.variables_json);
               const refs = parseInspirationRefsJson(item.reference_images_json);
+              const samples = parseInspirationSamplesJson(
+                item.sample_images_json,
+                item.image_path,
+                item.thumb_path,
+              );
+              const rawSampleIdx = cardSampleIndex[item.id] ?? 0;
+              const activeSampleIdx =
+                samples.length > 0 ? Math.min(rawSampleIdx, samples.length - 1) : 0;
+              const activeSample = samples[activeSampleIdx] ?? null;
               const displayPrompt = item.template_prompt.trim() || item.original_prompt.trim();
               return (
                 <div className="flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--border-strong)]">
                   {/* Visual Preview (natural aspect ratio masonry) */}
-                  <div className="relative w-full overflow-hidden bg-[var(--bg-canvas)]">
-                    {item.image_path ? (
+                  <div className="group/preview relative w-full overflow-hidden bg-[var(--bg-canvas)]">
+                    {activeSample ? (
                       <img
-                        src={vaultAssetUrl(item.thumb_path || item.image_path)}
+                        src={vaultAssetUrl(activeSample.thumb_path || activeSample.image_path)}
                         alt={item.title}
                         loading="lazy"
                         className="block h-auto w-full object-cover"
@@ -299,7 +316,7 @@ export function InspirationsView() {
                       </div>
                     )}
 
-                    <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                    <div className="absolute left-2 right-11 top-2 flex flex-wrap gap-1">
                       <Badge className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs">
                         {item.category || "通用"}
                       </Badge>
@@ -335,6 +352,60 @@ export function InspirationsView() {
                         }`}
                       />
                     </button>
+
+                    {samples.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCardSampleIndex((prev) => ({
+                              ...prev,
+                              [item.id]: (activeSampleIdx - 1 + samples.length) % samples.length,
+                            }));
+                          }}
+                          title="上一张示例图"
+                          className="absolute left-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover/preview:opacity-100 cursor-pointer"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCardSampleIndex((prev) => ({
+                              ...prev,
+                              [item.id]: (activeSampleIdx + 1) % samples.length,
+                            }));
+                          }}
+                          title="下一张示例图"
+                          className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover/preview:opacity-100 cursor-pointer"
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                        <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/55 px-1.5 py-1 backdrop-blur-xs">
+                          {samples.map((s, sIdx) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCardSampleIndex((prev) => ({ ...prev, [item.id]: sIdx }));
+                              }}
+                              title={`查看第 ${sIdx + 1} 张示例图`}
+                              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                sIdx === activeSampleIdx
+                                  ? "w-3.5 bg-white"
+                                  : "w-1.5 bg-white/50 hover:bg-white/80"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-[10px] tabular-nums text-white">
+                          {activeSampleIdx + 1}/{samples.length}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   {/* Body */}
@@ -352,7 +423,7 @@ export function InspirationsView() {
                       </div>
 
                       {(item.source_author || item.source_url) && (
-                        <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--text-muted)]">
                           {item.source_author && <span>{item.source_author}</span>}
                           {item.source_url && (
                             <button
@@ -391,77 +462,87 @@ export function InspirationsView() {
                         <Button
                           size="sm"
                           variant="primary"
-                          className="flex-1"
+                          className="min-w-0 flex-1 px-2.5"
                           onClick={() => setApplyingItem(item)}
                         >
-                          <Sparkles className="h-3 w-3" />
-                          套用模板
+                          <Sparkles className="h-3 w-3 shrink-0" />
+                          <span className="truncate">套用模板</span>
                         </Button>
-                        {displayPrompt && (
+
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          {displayPrompt && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7"
+                              onClick={() => void handleCopyPrompt(item)}
+                              title="复制 Prompt"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                           <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleQuickPromptOnly(item)}
-                            title="直接将 Prompt 写入创作台"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            onClick={() => {
+                              setEditingItem(item);
+                              setEditorOpen(true);
+                            }}
+                            title="编辑模板"
                           >
-                            仅 Prompt
+                            <Edit3 className="h-3.5 w-3.5" />
                           </Button>
-                        )}
-                        {refs.length > 0 ? (
                           <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleQuickRefOnly(item)}
-                            title="仅将模板参考图添加到创作台"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-[var(--status-danger)]"
+                            onClick={() => setPendingDelete(item)}
+                            title="删除模板"
                           >
-                            仅参考图
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
-                        ) : (
-                          item.image_path && (
+                        </div>
+                      </div>
+
+                      {(displayPrompt || refs.length > 0 || activeSample) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {displayPrompt && (
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={() => handleQuickRefOnly(item)}
-                              title="将示例图复用为参考图并添加到创作台"
+                              className="min-w-0 flex-1 px-2"
+                              onClick={() => handleQuickPromptOnly(item)}
+                              title="直接将 Prompt 写入创作台"
                             >
-                              复用示例图
+                              <span className="truncate">仅 Prompt</span>
                             </Button>
-                          )
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-end gap-1">
-                        {displayPrompt && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void handleCopyPrompt(item)}
-                            title="复制 Prompt"
-                          >
-                            <Copy className="h-3 w-3" />
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setEditingItem(item);
-                            setEditorOpen(true);
-                          }}
-                          title="编辑模板"
-                        >
-                          <Edit3 className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-[var(--status-danger)]"
-                          onClick={() => setPendingDelete(item)}
-                          title="删除模板"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
+                          )}
+                          {refs.length > 0 ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="min-w-0 flex-1 px-2"
+                              onClick={() => handleQuickRefOnly(item, activeSample)}
+                              title="仅将模板参考图添加到创作台"
+                            >
+                              <span className="truncate">仅参考图</span>
+                            </Button>
+                          ) : (
+                            activeSample && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="min-w-0 flex-1 px-2"
+                                onClick={() => handleQuickRefOnly(item, activeSample)}
+                                title="将当前示例图复用为参考图并添加到创作台"
+                              >
+                                <span className="truncate">复用示例图</span>
+                              </Button>
+                            )
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

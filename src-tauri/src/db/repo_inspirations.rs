@@ -12,23 +12,45 @@ fn map_inspiration_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<InspirationT
         title: row.get(1)?,
         image_path: row.get(2)?,
         thumb_path: row.get(3)?,
-        reference_images_json: row.get(4)?,
-        original_prompt: row.get(5)?,
-        template_prompt: row.get(6)?,
-        variables_json: row.get(7)?,
-        negative_prompt: row.get(8)?,
-        category: row.get(9)?,
-        tags_json: row.get(10)?,
-        default_ref_role: row.get(11)?,
-        aspect_ratio: row.get(12)?,
-        source_url: row.get(13)?,
-        source_author: row.get(14)?,
-        notes: row.get(15)?,
-        is_favorite: row.get::<_, i64>(16)? != 0,
-        usage_count: row.get(17)?,
-        created_at: row.get(18)?,
-        updated_at: row.get(19)?,
+        sample_images_json: row.get(4)?,
+        reference_images_json: row.get(5)?,
+        original_prompt: row.get(6)?,
+        template_prompt: row.get(7)?,
+        variables_json: row.get(8)?,
+        negative_prompt: row.get(9)?,
+        category: row.get(10)?,
+        tags_json: row.get(11)?,
+        default_ref_role: row.get(12)?,
+        aspect_ratio: row.get(13)?,
+        source_url: row.get(14)?,
+        source_author: row.get(15)?,
+        notes: row.get(16)?,
+        is_favorite: row.get::<_, i64>(17)? != 0,
+        usage_count: row.get(18)?,
+        created_at: row.get(19)?,
+        updated_at: row.get(20)?,
     })
+}
+
+fn extract_first_sample_image(sample_images_json: &str) -> Option<(String, String)> {
+    let val: serde_json::Value = serde_json::from_str(sample_images_json).ok()?;
+    let arr = val.as_array()?;
+    for item in arr {
+        let obj = item.as_object()?;
+        let image_path = obj
+            .get("image_path")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())?;
+        let thumb_path = obj
+            .get("thumb_path")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(image_path);
+        return Some((image_path.to_string(), thumb_path.to_string()));
+    }
+    None
 }
 
 fn normalize_ref_role(role: &str) -> String {
@@ -92,7 +114,7 @@ pub fn list_inspirations(
         let limit_idx = args.len();
 
         let sql = format!(
-            "SELECT id, title, image_path, thumb_path, reference_images_json, original_prompt, template_prompt,
+            "SELECT id, title, image_path, thumb_path, sample_images_json, reference_images_json, original_prompt, template_prompt,
                     variables_json, negative_prompt, category, tags_json, default_ref_role,
                     aspect_ratio, source_url, source_author, notes, is_favorite, usage_count,
                     created_at, updated_at
@@ -116,7 +138,7 @@ pub fn list_inspirations(
 pub fn get_inspiration_by_id(db: &Database, id: &str) -> AppResult<InspirationTemplate> {
     db.with_conn(|conn| {
         conn.query_row(
-            "SELECT id, title, image_path, thumb_path, reference_images_json, original_prompt, template_prompt,
+            "SELECT id, title, image_path, thumb_path, sample_images_json, reference_images_json, original_prompt, template_prompt,
                     variables_json, negative_prompt, category, tags_json, default_ref_role,
                     aspect_ratio, source_url, source_author, notes, is_favorite, usage_count,
                     created_at, updated_at
@@ -133,8 +155,35 @@ pub fn save_inspiration(
     db: &Database,
     input: InspirationTemplateInput,
 ) -> AppResult<InspirationTemplate> {
+    let raw_sample_json = if input.sample_images_json.trim().is_empty() {
+        "[]".to_string()
+    } else {
+        input.sample_images_json.clone()
+    };
+    let first_sample = extract_first_sample_image(&raw_sample_json);
+    let (resolved_image_path, resolved_thumb_path, sample_images_json) =
+        if let Some((first_img, first_thumb)) = first_sample {
+            (first_img, first_thumb, raw_sample_json)
+        } else if !input.image_path.trim().is_empty() {
+            let img = input.image_path.trim().to_string();
+            let thumb = if input.thumb_path.trim().is_empty() {
+                img.clone()
+            } else {
+                input.thumb_path.trim().to_string()
+            };
+            let synthesized = serde_json::json!([{
+                "id": "cover",
+                "image_path": img,
+                "thumb_path": thumb
+            }])
+            .to_string();
+            (img, thumb, synthesized)
+        } else {
+            (String::new(), String::new(), "[]".to_string())
+        };
+
     if input.title.trim().is_empty()
-        && input.image_path.trim().is_empty()
+        && resolved_image_path.is_empty()
         && input.original_prompt.trim().is_empty()
         && input.template_prompt.trim().is_empty()
     {
@@ -193,15 +242,16 @@ pub fn save_inspiration(
     db.with_conn(|conn| {
         conn.execute(
             "INSERT INTO inspiration_templates (
-                id, title, image_path, thumb_path, reference_images_json, original_prompt, template_prompt,
+                id, title, image_path, thumb_path, sample_images_json, reference_images_json, original_prompt, template_prompt,
                 variables_json, negative_prompt, category, tags_json, default_ref_role,
                 aspect_ratio, source_url, source_author, notes, is_favorite, usage_count,
                 created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
              ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 image_path = excluded.image_path,
                 thumb_path = excluded.thumb_path,
+                sample_images_json = excluded.sample_images_json,
                 reference_images_json = excluded.reference_images_json,
                 original_prompt = excluded.original_prompt,
                 template_prompt = excluded.template_prompt,
@@ -219,8 +269,9 @@ pub fn save_inspiration(
             params![
                 id,
                 title,
-                input.image_path.trim(),
-                input.thumb_path.trim(),
+                resolved_image_path,
+                resolved_thumb_path,
+                sample_images_json,
                 reference_images_json,
                 input.original_prompt,
                 input.template_prompt,

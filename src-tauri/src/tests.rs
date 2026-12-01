@@ -2439,7 +2439,11 @@ fn test_inspiration_templates_crud_search_and_archive_bytes() {
     assert!(vault.resolve_vault_file(&archived.image_path).unwrap().is_file());
     assert!(vault.resolve_vault_file(&archived.thumb_path).unwrap().is_file());
 
-    // Save two inspiration templates
+    // Save two inspiration templates (first with multiple sample images, second text-only)
+    let samples_json = format!(
+        r#"[{{"id":"s1","image_path":"{}","thumb_path":"{}"}},{{"id":"s2","image_path":"refs/demo-sample-2.png","thumb_path":"thumbs/refs/demo-sample-2.webp"}}]"#,
+        archived.image_path, archived.thumb_path
+    );
     let refs_json = format!(
         r#"[{{"id":"r1","image_path":"{}","thumb_path":"{}","role":"pose","label":"姿势参考"}}]"#,
         archived.image_path, archived.thumb_path
@@ -2449,8 +2453,9 @@ fn test_inspiration_templates_crud_search_and_archive_bytes() {
         InspirationTemplateInput {
             id: None,
             title: "暗调胶片港风".into(),
-            image_path: archived.image_path.clone(),
-            thumb_path: archived.thumb_path.clone(),
+            image_path: "".into(),
+            thumb_path: "".into(),
+            sample_images_json: samples_json.clone(),
             reference_images_json: refs_json.clone(),
             original_prompt: "35mm Kodak Portra portrait of a woman under neon rain".into(),
             template_prompt: "35mm Kodak Portra portrait of {{subject}} under {{lighting}}".into(),
@@ -2467,6 +2472,9 @@ fn test_inspiration_templates_crud_search_and_archive_bytes() {
         },
     )
     .unwrap();
+    assert_eq!(saved1.sample_images_json, samples_json);
+    assert_eq!(saved1.image_path, archived.image_path);
+    assert_eq!(saved1.thumb_path, archived.thumb_path);
     assert_eq!(saved1.reference_images_json, refs_json);
 
     let saved2 = repo_inspirations::save_inspiration(
@@ -2476,6 +2484,7 @@ fn test_inspiration_templates_crud_search_and_archive_bytes() {
             title: "极简茶饮海报".into(),
             image_path: "".into(),
             thumb_path: "".into(),
+            sample_images_json: "[]".into(),
             reference_images_json: "[]".into(),
             original_prompt: "Swiss grid tea packaging poster".into(),
             template_prompt: "Swiss grid {{product}} packaging poster".into(),

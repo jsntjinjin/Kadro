@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Eraser, Send } from "lucide-react";
+import { Check, Eraser, Send } from "lucide-react";
 import {
   parseInspirationRefsJson,
+  parseInspirationSamplesJson,
   parseVariablesJson,
   renderTemplatePrompt,
 } from "@/lib/inspiration-template";
@@ -49,15 +50,22 @@ export function InspirationApplyDialog({
     () => (item ? parseInspirationRefsJson(item.reference_images_json) : []),
     [item],
   );
+  const sampleImages = useMemo(
+    () =>
+      item
+        ? parseInspirationSamplesJson(item.sample_images_json, item.image_path, item.thumb_path)
+        : [],
+    [item],
+  );
   const rawTemplateText = useMemo(() => {
     if (!item) return "";
     return item.template_prompt.trim() || item.original_prompt.trim();
   }, [item]);
 
-  const exampleAlreadyInRefs = useMemo(() => {
-    if (!item?.image_path) return false;
-    return templateRefs.some((r) => r.image_path === item.image_path);
-  }, [item, templateRefs]);
+  const reusableSamples = useMemo(() => {
+    const refPathSet = new Set(templateRefs.map((r) => r.image_path));
+    return sampleImages.filter((s) => !refPathSet.has(s.image_path));
+  }, [sampleImages, templateRefs]);
 
   const [values, setValues] = useState<Record<string, string>>({});
   const [promptTarget, setPromptTarget] = useState<"raw" | "refined">("raw");
@@ -65,6 +73,8 @@ export function InspirationApplyDialog({
   const [refMode, setRefMode] = useState<"replace" | "append">("replace");
   const [includeTemplateRefs, setIncludeTemplateRefs] = useState(true);
   const [reuseExampleAsRef, setReuseExampleAsRef] = useState(false);
+  const [selectedSamplePaths, setSelectedSamplePaths] = useState<string[]>([]);
+  const [activeSampleIndex, setActiveSampleIndex] = useState(0);
   const [exampleRefRole, setExampleRefRole] = useState<ReferenceRole>("style");
   const [syncAspectRatio, setSyncAspectRatio] = useState(true);
 
@@ -75,15 +85,26 @@ export function InspirationApplyDialog({
       init[v.key] = v.default_value;
     }
     const refs = parseInspirationRefsJson(item.reference_images_json);
+    const samples = parseInspirationSamplesJson(
+      item.sample_images_json,
+      item.image_path,
+      item.thumb_path,
+    );
+    const refPathSet = new Set(refs.map((r) => r.image_path));
+    const reusable = samples.filter((s) => !refPathSet.has(s.image_path));
     setValues(init);
     setPromptTarget("raw");
     setPromptMode("replace");
     setRefMode("replace");
     setIncludeTemplateRefs(refs.length > 0);
     setReuseExampleAsRef(false);
+    setSelectedSamplePaths(reusable[0] ? [reusable[0].image_path] : []);
+    setActiveSampleIndex(0);
     setExampleRefRole(item.default_ref_role || "style");
     setSyncAspectRatio(Boolean(item.aspect_ratio && item.aspect_ratio !== "auto"));
   }, [item]);
+
+  const activeSample = sampleImages[activeSampleIndex] ?? sampleImages[0] ?? null;
 
   const renderedPrompt = useMemo(() => {
     if (!rawTemplateText) return "";
@@ -102,11 +123,18 @@ export function InspirationApplyDialog({
         });
       }
     }
-    if (reuseExampleAsRef && item.image_path && !exampleAlreadyInRefs) {
-      selectedRefs.push({
-        imagePath: item.image_path,
-        label: item.title || "示例图参考",
-        role: exampleRefRole,
+    if (reuseExampleAsRef && reusableSamples.length > 0) {
+      const chosen = reusableSamples.filter((s) => selectedSamplePaths.includes(s.image_path));
+      const toAdd = chosen.length > 0 ? chosen : [reusableSamples[0]];
+      toAdd.forEach((sample, idx) => {
+        selectedRefs.push({
+          imagePath: sample.image_path,
+          label:
+            toAdd.length > 1
+              ? `${item.title || "示例图参考"} #${idx + 1}`
+              : item.title || "示例图参考",
+          role: exampleRefRole,
+        });
       });
     }
 
@@ -142,14 +170,47 @@ export function InspirationApplyDialog({
         {item && (
           <div className="space-y-4 text-xs">
             <div className="flex flex-col gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:flex-row">
-              {item.image_path && (
-                <div className="shrink-0 space-y-1">
-                  <img
-                    src={vaultAssetUrl(item.thumb_path || item.image_path)}
-                    alt={item.title}
-                    className="h-28 w-28 rounded-md border border-[var(--border-subtle)] object-cover"
-                  />
-                  <div className="text-center text-[10px] text-[var(--text-muted)]">示例效果预览</div>
+              {activeSample && (
+                <div className="shrink-0 space-y-1.5">
+                  <div className="relative h-28 w-28 overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+                    <img
+                      src={vaultAssetUrl(activeSample.thumb_path || activeSample.image_path)}
+                      alt={item.title}
+                      className="h-full w-full object-cover"
+                    />
+                    {sampleImages.length > 1 && (
+                      <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 py-0.5 text-[9px] tabular-nums text-white">
+                        {Math.min(activeSampleIndex, sampleImages.length - 1) + 1}/{sampleImages.length}
+                      </span>
+                    )}
+                  </div>
+                  {sampleImages.length > 1 ? (
+                    <div className="flex w-28 flex-wrap gap-1">
+                      {sampleImages.map((s, idx) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setActiveSampleIndex(idx)}
+                          className={`h-6 w-6 overflow-hidden rounded border transition-colors cursor-pointer ${
+                            idx === activeSampleIndex
+                              ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                              : "border-[var(--border-subtle)] opacity-75 hover:opacity-100"
+                          }`}
+                          title={`查看示例图 ${idx + 1}`}
+                        >
+                          <img
+                            src={vaultAssetUrl(s.thumb_path || s.image_path)}
+                            alt={`示例图 ${idx + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center text-[10px] text-[var(--text-muted)]">
+                      示例效果预览
+                    </div>
+                  )}
                 </div>
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -158,6 +219,7 @@ export function InspirationApplyDialog({
                   {item.aspect_ratio && item.aspect_ratio !== "auto" && (
                     <Badge>{item.aspect_ratio}</Badge>
                   )}
+                  {sampleImages.length > 1 && <Badge>{sampleImages.length} 张示例图</Badge>}
                   {variables.length > 0 && <Badge>{variables.length} 个变量</Badge>}
                   {templateRefs.length > 0 && <Badge>{templateRefs.length} 张参考图</Badge>}
                 </div>
@@ -303,36 +365,98 @@ export function InspirationApplyDialog({
                 </div>
               )}
 
-              {item.image_path && !exampleAlreadyInRefs && (
-                <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 sm:col-span-2">
-                  <div>
-                    <div className="font-medium">复用示例图作为参考图</div>
-                    <div className="text-[10px] text-[var(--text-muted)]">
-                      示例图默认仅作效果预览，开启后将作为参考图带入创作台
+              {reusableSamples.length > 0 && (
+                <div className="space-y-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium">
+                        复用示例图作为参考图
+                        {reusableSamples.length > 1 ? `（共 ${reusableSamples.length} 张可选）` : ""}
+                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)]">
+                        示例图默认仅作效果预览，开启后将作为参考图带入创作台
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {reuseExampleAsRef && (
+                        <div className="w-28">
+                          <Select
+                            value={exampleRefRole}
+                            onValueChange={(v) => setExampleRefRole(v as ReferenceRole)}
+                          >
+                            <SelectTrigger className="h-7 text-[11px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(REFERENCE_ROLE_LABELS).map(([role, label]) => (
+                                <SelectItem key={role} value={role}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      <Switch checked={reuseExampleAsRef} onCheckedChange={setReuseExampleAsRef} />
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {reuseExampleAsRef && (
-                      <div className="w-28">
-                        <Select
-                          value={exampleRefRole}
-                          onValueChange={(v) => setExampleRefRole(v as ReferenceRole)}
-                        >
-                          <SelectTrigger className="h-7 text-[11px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(REFERENCE_ROLE_LABELS).map(([role, label]) => (
-                              <SelectItem key={role} value={role}>
-                                {label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                    <Switch checked={reuseExampleAsRef} onCheckedChange={setReuseExampleAsRef} />
-                  </div>
+                  {reuseExampleAsRef && reusableSamples.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {reusableSamples.map((sample, idx) => {
+                        const checked = selectedSamplePaths.includes(sample.image_path);
+                        return (
+                          <button
+                            key={sample.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedSamplePaths((prev) =>
+                                prev.includes(sample.image_path)
+                                  ? prev.length > 1
+                                    ? prev.filter((p) => p !== sample.image_path)
+                                    : prev
+                                  : [...prev, sample.image_path],
+                              )
+                            }
+                            className={`relative h-12 w-12 overflow-hidden rounded-md border transition-all cursor-pointer ${
+                              checked
+                                ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                                : "border-[var(--border-subtle)] opacity-60 hover:opacity-100"
+                            }`}
+                            title={checked ? `取消复用示例图 #${idx + 1}` : `选择复用示例图 #${idx + 1}`}
+                          >
+                            <img
+                              src={vaultAssetUrl(sample.thumb_path || sample.image_path)}
+                              alt={`示例图 ${idx + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                            {checked && (
+                              <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--cta-bg)] text-[var(--cta-text)]">
+                                <Check className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allSelected = reusableSamples.every((s) =>
+                            selectedSamplePaths.includes(s.image_path),
+                          );
+                          setSelectedSamplePaths(
+                            allSelected
+                              ? [reusableSamples[0].image_path]
+                              : reusableSamples.map((s) => s.image_path),
+                          );
+                        }}
+                        className="ml-auto text-[11px] text-[var(--text-secondary)] underline hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        {reusableSamples.every((s) => selectedSamplePaths.includes(s.image_path))
+                          ? "仅选首张"
+                          : "全选示例图"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 

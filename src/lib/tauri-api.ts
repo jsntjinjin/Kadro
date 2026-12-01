@@ -26,6 +26,7 @@ import type {
   PromptTemplateInput,
   Provider,
   ProviderInput,
+  QuitConfirmPromptEvent,
   RecipeBlockPreset,
   RecipeBlockPresetInput,
   ReferenceImageSlot,
@@ -103,6 +104,9 @@ export function referenceSlotImageUrl(slot: ReferenceImageSlot): string {
 }
 
 export const api = {
+  // App lifecycle
+  confirmQuitApp: () => invoke<void>("confirm_quit_app"),
+
   // Providers & Models
   listProviders: () => invoke<Provider[]>("list_providers"),
   saveProvider: (input: ProviderInput) => invoke<Provider>("save_provider", { input }),
@@ -254,4 +258,6 @@ export const api = {
     listen<JobStatusEvent>("job-updated", (e) => cb(e.payload)),
   onSeriesPageUpdated: (cb: (event: SeriesPageEvent) => void): Promise<UnlistenFn> =>
     listen<SeriesPageEvent>("series-page-updated", (e) => cb(e.payload)),
+  onQuitConfirmPrompt: (cb: (event: QuitConfirmPromptEvent) => void): Promise<UnlistenFn> =>
+    listen<QuitConfirmPromptEvent>("quit-confirm-prompt", (e) => cb(e.payload)),
 };

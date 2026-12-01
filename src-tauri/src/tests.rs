@@ -2780,3 +2780,78 @@ fn test_delete_intermediate_generation_reparents_children_to_ancestor() {
         Some("gen-a")
     );
 }
+
+#[test]
+fn test_quit_guard_requires_double_press_within_window() {
+    use std::time::{Duration, Instant};
+
+    use crate::{QuitDecision, QuitGuard};
+
+    let mut guard = QuitGuard::new(Duration::from_millis(2000));
+    let t0 = Instant::now();
+
+    // First Cmd+Q prompts confirmation
+    assert_eq!(guard.register_attempt_at(t0), QuitDecision::PromptConfirmation);
+
+    // Second Cmd+Q after window expired prompts again instead of exiting
+    let t_expired = t0 + Duration::from_millis(2500);
+    assert_eq!(
+        guard.register_attempt_at(t_expired),
+        QuitDecision::PromptConfirmation
+    );
+
+    // Second Cmd+Q within window confirms exit and resets state
+    let t_confirm = t_expired + Duration::from_millis(800);
+    assert_eq!(
+        guard.register_attempt_at(t_confirm),
+        QuitDecision::ConfirmExit
+    );
+
+    // Next attempt starts a fresh cycle
+    assert_eq!(
+        guard.register_attempt_at(t_confirm + Duration::from_millis(100)),
+        QuitDecision::PromptConfirmation
+    );
+}
+
+#[test]
+fn test_recover_interrupted_jobs_clears_stale_running_records() {
+    use crate::db::repo_generations;
+    use crate::models::GenerationRecord;
+
+    let db = Database::open_in_memory().unwrap();
+    let running_gen = GenerationRecord {
+        id: "gen-stale-running".into(),
+        status: "running".into(),
+        raw_prompt: "a glowing lighthouse".into(),
+        refined_prompt: "a glowing lighthouse".into(),
+        negative_prompt: "".into(),
+        recipe_blocks_json: "{}".into(),
+        identity_guard_enabled: true,
+        prompt_turns_json: "[]".into(),
+        template_id: None,
+        prompt_model_ref: None,
+        image_provider_id: None,
+        image_model_id: "gpt-image-1".into(),
+        image_protocol: "images_api".into(),
+        params_json: "{}".into(),
+        reference_images_json: "[]".into(),
+        error_message: None,
+        duration_ms: None,
+        series_id: None,
+        series_title: None,
+        series_page_index: None,
+        series_page_title: None,
+        series_page_id: None,
+        source_generation_id: None,
+        created_at: 1000,
+    };
+    repo_generations::insert_generation(&db, &running_gen).unwrap();
+
+    let recovered = db.recover_interrupted_jobs().unwrap();
+    assert_eq!(recovered, 1);
+
+    let reloaded = repo_generations::get_generation_by_id(&db, "gen-stale-running").unwrap();
+    assert_eq!(reloaded.status, "cancelled");
+    assert!(reloaded.error_message.unwrap_or_default().contains("中断"));
+}

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/tauri-api";
 import { useGalleryStore } from "@/stores/galleryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -13,10 +13,18 @@ import { StudioView } from "@/components/studio/StudioView";
 import { TooltipProvider } from "@/components/ui/Primitives";
 import { useSeriesStore } from "@/stores/seriesStore";
 
+interface QuitPromptState {
+  seq: number;
+  timeoutMs: number;
+  activeJobs: number;
+}
+
 export function App() {
   const { activeTab, initialized, bootstrap, pushToast } = useSettingsStore();
   const { syncDefaultModels, handleStreamEvent, refreshJobs } = useStudioStore();
   const { loadGallery } = useGalleryStore();
+  const [quitPrompt, setQuitPrompt] = useState<QuitPromptState | null>(null);
+  const quitTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (initialized) return;
@@ -39,6 +47,7 @@ export function App() {
     let unlistenStream: (() => void) | undefined;
     let unlistenJob: (() => void) | undefined;
     let unlistenSeriesPage: (() => void) | undefined;
+    let unlistenQuitPrompt: (() => void) | undefined;
 
     void api
       .onPromptStream((ev) => {
@@ -103,11 +112,40 @@ export function App() {
         }
       });
 
+    void api
+      .onQuitConfirmPrompt((ev) => {
+        const timeoutMs = ev.timeout_ms > 0 ? ev.timeout_ms : 2000;
+        if (quitTimerRef.current !== null) {
+          window.clearTimeout(quitTimerRef.current);
+        }
+        setQuitPrompt((prev) => ({
+          seq: (prev?.seq ?? 0) + 1,
+          timeoutMs,
+          activeJobs: ev.active_jobs ?? 0,
+        }));
+        quitTimerRef.current = window.setTimeout(() => {
+          setQuitPrompt(null);
+          quitTimerRef.current = null;
+        }, timeoutMs);
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlistenQuitPrompt = fn;
+        }
+      });
+
     return () => {
       disposed = true;
       unlistenStream?.();
       unlistenJob?.();
       unlistenSeriesPage?.();
+      unlistenQuitPrompt?.();
+      if (quitTimerRef.current !== null) {
+        window.clearTimeout(quitTimerRef.current);
+        quitTimerRef.current = null;
+      }
     };
   }, [handleStreamEvent, refreshJobs, loadGallery, pushToast]);
 
@@ -121,6 +159,44 @@ export function App() {
         {activeTab === "packs" && <PacksView />}
         {activeTab === "settings" && <SettingsView />}
       </AppShell>
+
+      {quitPrompt && (
+        <div
+          role="status"
+          aria-live="assertive"
+          className="fixed left-1/2 top-5 z-[200] -translate-x-1/2 overflow-hidden rounded-xl border border-white/15 bg-zinc-900/92 text-white shadow-2xl backdrop-blur-md"
+        >
+          <div className="flex items-center gap-3 px-4 py-2.5 text-xs">
+            <kbd className="rounded border border-white/25 bg-white/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold tracking-wide text-white">
+              ⌘Q
+            </kbd>
+            <div className="space-y-0.5">
+              <div className="font-medium">再次按下 ⌘Q 以退出 ImageStudio</div>
+              {quitPrompt.activeJobs > 0 && (
+                <div className="text-[11px] text-amber-300">
+                  当前有 {quitPrompt.activeJobs} 个后台任务运行中，退出将会中断
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void api.confirmQuitApp()}
+              className="ml-1 rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[11px] text-white/90 transition-colors hover:bg-white/20 cursor-pointer"
+            >
+              立即退出
+            </button>
+          </div>
+          <div className="h-0.5 w-full bg-white/10">
+            <div
+              key={quitPrompt.seq}
+              className="h-full origin-left bg-white/75"
+              style={{
+                animation: `quit-countdown ${quitPrompt.timeoutMs}ms linear forwards`,
+              }}
+            />
+          </div>
+        </div>
+      )}
     </TooltipProvider>
   );
 }

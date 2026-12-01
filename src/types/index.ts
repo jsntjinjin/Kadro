@@ -272,6 +272,11 @@ export interface ActiveJobInfo {
   started_at: number;
 }
 
+export interface QuitConfirmPromptEvent {
+  timeout_ms: number;
+  active_jobs: number;
+}
+
 export interface AssetPack {
   id: string;
   name: string;

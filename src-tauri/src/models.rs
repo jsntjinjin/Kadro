@@ -353,6 +353,12 @@ pub struct ActiveJobInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuitConfirmPromptEvent {
+    pub timeout_ms: u64,
+    pub active_jobs: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssetPack {
     pub id: String,
     pub name: String,

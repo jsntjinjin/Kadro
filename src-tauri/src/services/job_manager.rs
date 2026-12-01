@@ -92,6 +92,13 @@ impl JobManager {
         }
     }
 
+    pub fn cancel_all(&self) {
+        let guard = self.jobs.lock().expect("job manager mutex poisoned");
+        for job in guard.values() {
+            job.token.cancel();
+        }
+    }
+
     pub fn list_active(&self) -> Vec<ActiveJobInfo> {
         let guard = self.jobs.lock().expect("job manager mutex poisoned");
         let mut list: Vec<ActiveJobInfo> = guard.values().map(|j| j.info.clone()).collect();

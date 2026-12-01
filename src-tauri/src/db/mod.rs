@@ -47,6 +47,36 @@ impl Database {
         })
     }
 
+    /// Marks any leftover `running` generations / series tasks from a previous
+    /// unexpected process exit as `cancelled` so the UI never displays zombie jobs.
+    pub fn recover_interrupted_jobs(&self) -> AppResult<usize> {
+        let reason = "应用退出时任务已中断";
+        self.with_conn(|conn| {
+            let mut total = 0usize;
+            total += conn.execute(
+                "UPDATE generations
+                 SET status = 'cancelled',
+                     error_message = COALESCE(NULLIF(error_message, ''), ?1)
+                 WHERE status = 'running'",
+                params![reason],
+            )?;
+            total += conn.execute(
+                "UPDATE series_pages
+                 SET status = 'cancelled',
+                     error_message = COALESCE(NULLIF(error_message, ''), ?1)
+                 WHERE status = 'running'",
+                params![reason],
+            )?;
+            total += conn.execute(
+                "UPDATE series_projects
+                 SET status = 'cancelled'
+                 WHERE status = 'running'",
+                [],
+            )?;
+            Ok(total)
+        })
+    }
+
     pub fn reopen(&self, db_path: &Path) -> AppResult<()> {
         let new_conn = Self::open_connection(db_path)?;
         {

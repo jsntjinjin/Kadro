@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n";
 import { vaultAssetUrl } from "@/lib/tauri-api";
 import type { SeriesPageDeleteSummary } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +24,7 @@ export function DeleteSeriesPageDialog({
   onCancel,
   onConfirm,
 }: DeleteSeriesPageDialogProps) {
+  const { t } = useI18n();
   const [acknowledged, setAcknowledged] = useState(false);
 
   useEffect(() => {
@@ -43,11 +45,11 @@ export function DeleteSeriesPageDialog({
     >
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>确认彻底删除分镜页</DialogTitle>
+          <DialogTitle>{t("series.deletePageDialog.title")}</DialogTitle>
           <DialogDescription>
             {summary && summary.asset_count > 0
-              ? `将永久删除该分镜页面以及其下已生成的 ${summary.asset_count} 张图片（含历史版本、本地原图与缩略图），此操作无法撤销。`
-              : "将永久删除该分镜页面（当前尚未生成图片），此操作无法撤销。"}
+              ? t("series.deletePageDialog.descWithAssets", { assets: summary.asset_count })
+              : t("series.deletePageDialog.descNoAssets")}
           </DialogDescription>
         </DialogHeader>
 
@@ -56,10 +58,10 @@ export function DeleteSeriesPageDialog({
             <div className="space-y-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
               <div className="min-w-0 text-xs">
                 <div className="truncate font-medium text-[var(--text-primary)]">
-                  #{summary.page_index + 1} {summary.title || "未命名分镜"}
+                  #{summary.page_index + 1} {summary.title || t("series.deletePageDialog.untitled")}
                 </div>
                 <div className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  {summary.asset_count} 张已生成图片
+                  {t("series.deletePageDialog.assetCount", { assets: summary.asset_count })}
                 </div>
               </div>
 
@@ -92,21 +94,23 @@ export function DeleteSeriesPageDialog({
               />
               <span className="leading-relaxed text-[var(--text-primary)]">
                 {summary.asset_count > 0
-                  ? `我确认彻底删除该分镜页及其下已生成的 ${summary.asset_count} 张图片（含本地文件，无法恢复）`
-                  : "我确认彻底删除该分镜页面（无法恢复）"}
+                  ? t("series.deletePageDialog.confirmWithAssets", { assets: summary.asset_count })
+                  : t("series.deletePageDialog.confirmNoAssets")}
               </span>
             </label>
 
             <div className="flex justify-end gap-2">
               <Button variant="secondary" disabled={deleting} onClick={onCancel}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"
                 disabled={!acknowledged || deleting}
                 onClick={() => void onConfirm(summary.page_id)}
               >
-                {deleting ? "删除中..." : "确认彻底删除"}
+                {deleting
+                  ? t("series.deleteDialog.deleting")
+                  : t("series.deleteDialog.confirmBtn")}
               </Button>
             </div>
           </div>

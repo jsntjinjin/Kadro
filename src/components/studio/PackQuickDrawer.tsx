@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, Plus, Search } from "lucide-react";
+import { useI18n } from "@/i18n";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
 import { usePackStore } from "@/stores/packStore";
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/Primitives";
 
 export function PackQuickDrawer() {
+  const { locale, t } = useI18n();
   const { packDrawerOpen, setPackDrawerOpen, injectPackItem } = useStudioStore();
   const { setActiveTab } = useSettingsStore();
   const {
@@ -87,10 +89,8 @@ export function PackQuickDrawer() {
     <Dialog open={packDrawerOpen} onOpenChange={setPackDrawerOpen}>
       <SheetContent className="w-[520px]">
         <DialogHeader className="border-b border-[var(--border-subtle)] p-4">
-          <DialogTitle>外挂素材库快速挑选 ({total})</DialogTitle>
-          <DialogDescription>
-            点击素材即可按角色注入当前创作台参考图槽位或画风积木。
-          </DialogDescription>
+          <DialogTitle>{t("studio.packDrawer.title", { total })}</DialogTitle>
+          <DialogDescription>{t("studio.packDrawer.desc")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3">
@@ -100,7 +100,7 @@ export function PackQuickDrawer() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索中文名称、标签、分类..."
+              placeholder={t("studio.packDrawer.searchPlaceholder")}
               className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
             />
           </div>
@@ -111,10 +111,10 @@ export function PackQuickDrawer() {
               onValueChange={(v) => setSelectedPackId(v === "__all" ? null : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="全部素材包" />
+                <SelectValue placeholder={t("studio.packDrawer.allPacks")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all">全部素材包</SelectItem>
+                <SelectItem value="__all">{t("studio.packDrawer.allPacks")}</SelectItem>
                 {packs.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     {p.name} ({p.item_count})
@@ -128,13 +128,13 @@ export function PackQuickDrawer() {
               onValueChange={(v) => setSelectedRole(v === "__all" ? null : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="全部角色" />
+                <SelectValue placeholder={t("studio.packDrawer.allRoles")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all">全部角色</SelectItem>
+                <SelectItem value="__all">{t("studio.packDrawer.allRoles")}</SelectItem>
                 {facets.roles.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {formatPackRole(r)}
+                    {formatPackRole(r, locale)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -145,10 +145,10 @@ export function PackQuickDrawer() {
               onValueChange={(v) => setSelectedCategory(v === "__all" ? null : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="全部分类" />
+                <SelectValue placeholder={t("studio.packDrawer.allCategories")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all">全部分类</SelectItem>
+                <SelectItem value="__all">{t("studio.packDrawer.allCategories")}</SelectItem>
                 {facets.categories.map((c) => (
                   <SelectItem key={c} value={c}>
                     {c}
@@ -162,7 +162,7 @@ export function PackQuickDrawer() {
         {packs.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-xs text-[var(--text-secondary)]">
-              尚未挂载任何外挂素材包（如本地姿势图库、服装库、参考图目录）
+              {t("studio.packDrawer.emptyPacks")}
             </p>
             <Button
               variant="primary"
@@ -171,14 +171,14 @@ export function PackQuickDrawer() {
                 setActiveTab("packs");
               }}
             >
-              前往挂载本地素材目录
+              {t("studio.packDrawer.goMount")}
             </Button>
           </div>
         ) : (
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
             {items.length === 0 && !loading ? (
               <div className="flex h-full items-center justify-center py-10 text-xs text-[var(--text-muted)]">
-                暂无匹配素材
+                {t("studio.packDrawer.noResults")}
               </div>
             ) : (
               <>
@@ -206,7 +206,7 @@ export function PackQuickDrawer() {
                             }
                           }}
                           className="relative w-full cursor-pointer bg-[var(--bg-canvas)] text-left"
-                          title="点击查看完整参数与大图"
+                          title={t("studio.packDrawer.cardTitle")}
                         >
                           {item.image_rel_path ? (
                             <img
@@ -222,11 +222,11 @@ export function PackQuickDrawer() {
                             </div>
                           )}
                           <Badge className="absolute left-1.5 top-1.5 border-transparent bg-black/75 text-white">
-                            {formatPackRole(item.role)}
+                            {formatPackRole(item.role, locale)}
                           </Badge>
                           <span className="pointer-events-none absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
                             <Eye className="h-3 w-3" />
-                            详情
+                            {t("studio.packDrawer.detailBadge")}
                           </span>
                         </div>
                         <div className="flex flex-col gap-1.5 p-2">
@@ -236,7 +236,7 @@ export function PackQuickDrawer() {
                                 {item.title}
                               </div>
                               <div className="truncate text-[10px] text-[var(--text-muted)]">
-                                {item.category || "未分类"}
+                                {item.category || t("studio.packDrawer.uncategorized")}
                                 {item.subcategory ? ` · ${item.subcategory}` : ""}
                               </div>
                             </div>
@@ -246,7 +246,7 @@ export function PackQuickDrawer() {
                               onClick={() => injectPackItem(item)}
                             >
                               <Plus className="h-3 w-3" />
-                              注入
+                              {t("studio.packDrawer.inject")}
                             </Button>
                           </div>
 
@@ -258,7 +258,7 @@ export function PackQuickDrawer() {
                                   type="button"
                                   onClick={() => setSearch(tag)}
                                   className="max-w-full truncate rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                                  title={`按「${tag}」筛选`}
+                                  title={t("studio.packDrawer.filterByTag", { tag })}
                                 >
                                   {tag}
                                 </button>
@@ -288,11 +288,13 @@ export function PackQuickDrawer() {
                       disabled={loading}
                       onClick={() => void searchItems(items.length, true)}
                     >
-                      {loading ? "加载中..." : `加载更多 (已加载 ${items.length}/${total})`}
+                      {loading
+                        ? t("common.loading")
+                        : t("studio.packDrawer.loadMore", { loaded: items.length, total })}
                     </Button>
                   ) : items.length > 0 ? (
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      已加载全部 {total} 条
+                      {t("studio.packDrawer.loadedAll", { total })}
                     </span>
                   ) : null}
                 </div>
@@ -310,7 +312,7 @@ export function PackQuickDrawer() {
           setDetailItem(null);
         }}
         onSelectTag={(tag) => setSearch(tag)}
-        injectLabel="注入"
+        injectLabel={t("studio.packDrawer.inject")}
       />
     </Dialog>
   );

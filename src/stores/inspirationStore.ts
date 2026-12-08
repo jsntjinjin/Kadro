@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { t } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { api } from "@/lib/tauri-api";
 import type { InspirationTemplate, InspirationTemplateInput } from "@/types";
 import { useSettingsStore } from "./settingsStore";
@@ -46,7 +48,9 @@ export const useInspirationStore = create<InspirationState>((set, get) => ({
       set({ items, loading: false });
     } catch (err) {
       set({ loading: false });
-      useSettingsStore.getState().pushToast("error", `加载灵感模板失败: ${String(err)}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("inspirations.toast.loadFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -66,7 +70,7 @@ export const useInspirationStore = create<InspirationState>((set, get) => ({
   deleteInspiration: async (id) => {
     await api.deleteInspiration(id);
     set((s) => ({ items: s.items.filter((item) => item.id !== id) }));
-    useSettingsStore.getState().pushToast("info", "已删除灵感模板");
+    useSettingsStore.getState().pushToast("info", t("inspirations.toast.deleted"));
   },
 
   toggleFavorite: async (id) => {

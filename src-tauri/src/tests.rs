@@ -2890,3 +2890,74 @@ fn test_kadro_pack_json_scan() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].title, "测试参考图");
 }
+
+#[test]
+fn test_app_settings_ui_language_defaults_and_persists() {
+    use crate::db::repo_providers;
+    use crate::models::AppSettings;
+
+    // Legacy JSON without `ui_language` deserializes cleanly with `"system"` default
+    let legacy_json = r#"{
+        "default_prompt_model_id": null,
+        "default_image_model_id": null,
+        "theme": "dark",
+        "sfw_only": true,
+        "identity_guard_default": true,
+        "default_prompt_lang": "en",
+        "default_concurrency": 2,
+        "ui_font_size": "standard"
+    }"#;
+    let parsed: AppSettings = serde_json::from_str(legacy_json).unwrap();
+    assert_eq!(parsed.ui_language, "system");
+
+    let db = Database::open_in_memory().unwrap();
+    let initial = repo_providers::get_settings(&db).unwrap();
+    assert_eq!(initial.ui_language, "system");
+
+    let mut updated = initial.clone();
+    updated.ui_language = "en".into();
+    repo_providers::save_settings(&db, &updated).unwrap();
+    let reloaded = repo_providers::get_settings(&db).unwrap();
+    assert_eq!(reloaded.ui_language, "en");
+}
+
+#[test]
+fn test_resolve_startup_locale_and_normalize() {
+    use crate::{normalize_locale, resolve_startup_locale_with_env};
+
+    assert_eq!(normalize_locale("en"), "en");
+    assert_eq!(normalize_locale("en-US"), "en");
+    assert_eq!(normalize_locale("zh-CN"), "zh-CN");
+    assert_eq!(normalize_locale("other"), "zh-CN");
+
+    assert_eq!(resolve_startup_locale_with_env("en", Some("zh_CN.UTF-8")), "en");
+    assert_eq!(resolve_startup_locale_with_env("zh-CN", Some("en_US.UTF-8")), "zh-CN");
+    assert_eq!(resolve_startup_locale_with_env("system", Some("zh_CN.UTF-8")), "zh-CN");
+    assert_eq!(resolve_startup_locale_with_env("system", Some("en_US.UTF-8")), "en");
+    assert_eq!(resolve_startup_locale_with_env("system", Some("C.UTF-8")), "zh-CN");
+    assert_eq!(resolve_startup_locale_with_env("system", None), "zh-CN");
+}
+
+#[test]
+fn test_extract_inspiration_template_respects_locale() {
+    use crate::services::prompt_service::{
+        build_inspiration_extract_system_prompt, parse_extracted_template_json_for_locale,
+    };
+
+    let en_prompt = build_inspiration_extract_system_prompt("en");
+    assert!(en_prompt.contains("Portrait|Poster|Product|Illustration|Photography|UI Design|General"));
+    assert!(en_prompt.contains("English UI label"));
+
+    let zh_prompt = build_inspiration_extract_system_prompt("zh-CN");
+    assert!(zh_prompt.contains("人像|海报|产品|插画|摄影|UI设计|通用"));
+    assert!(zh_prompt.contains("Chinese UI label"));
+
+    let minimal_json = r#"{"template_prompt":"A {{subject}} in daylight"}"#;
+    let en_draft = parse_extracted_template_json_for_locale(minimal_json, true).unwrap();
+    assert_eq!(en_draft.title, "AI Extracted Template");
+    assert_eq!(en_draft.category, "General");
+
+    let zh_draft = parse_extracted_template_json_for_locale(minimal_json, false).unwrap();
+    assert_eq!(zh_draft.title, "AI 提炼模板");
+    assert_eq!(zh_draft.category, "通用");
+}

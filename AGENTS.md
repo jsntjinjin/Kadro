@@ -105,5 +105,5 @@ pnpm tauri build
 
 - **改前端代码**：必须运行 `pnpm typecheck && pnpm test`，新增纯函数或 Store 逻辑时在 `src/lib/__tests__/utils.test.ts` 补充测试。
 - **改 Rust 代码**：必须运行 `cargo test --manifest-path src-tauri/Cargo.toml`，新增协议解析、仓储查询、目录迁移等逻辑时在 `src-tauri/src/tests.rs` 补充测试。
-- **UI 文案语言**：面向用户的界面文案与错误提示统一使用**简体中文**（Prompt 润色系统指令本身保留英文以保证模型效果）。
+- **UI 文案与多语言（i18n）**：面向用户的界面文案、错误提示、原生菜单/托盘及 AI 模板提取同时支持 **简体中文（`zh-CN`）与英文（`en`）**；所有前端界面文案统一收口至 `src/i18n/`（`src/i18n/locales/en/*.ts` 以 `zh-CN` 字典键为强类型约束，确保双语键严格对齐；内置模板/积木展示通过 `src/i18n/domainHelpers.ts` 映射，后台错误通过 `src/i18n/errorTranslator.ts` 转换；Prompt 润色系统指令本身保留英文以保证模型效果）。
 - **交接同步**：完成阶段性大功能、架构调整或未收尾工作后，请更新 [HANDOFF.md](./HANDOFF.md)。

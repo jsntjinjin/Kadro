@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import { t } from "@/i18n";
+import { localizeDefaultRefLabel } from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { api } from "@/lib/tauri-api";
 import type {
   ActiveJobInfo,
@@ -312,7 +315,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       polishDrawerOpen: false,
       packDrawerOpen: false,
     });
-    pushToast("info", "已重置创作台为初始状态");
+    pushToast("info", t("studio.toast.reset"));
   },
 
   clearSourceGeneration: () => set({ sourceGenerationId: null, sourceGenerationLabel: null }),
@@ -391,7 +394,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
               local_path: incoming.imagePath,
               pack_id: null,
               pack_item_id: null,
-              label: incoming.label || "参考图",
+              label: incoming.label || t("common.referenceImage"),
             });
           }
         }
@@ -422,7 +425,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           style_prompt: item.prompt_snippet || item.title,
         },
       }));
-      pushToast("success", `已应用画风积木「${item.title}」`);
+      pushToast("success", t("studio.toast.appliedStyle", { title: item.title }));
       return;
     }
     if (item.kind === "color_block") {
@@ -434,7 +437,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           color_prompt: item.prompt_snippet || item.title,
         },
       }));
-      pushToast("success", `已应用配色积木「${item.title}」`);
+      pushToast("success", t("studio.toast.appliedColor", { title: item.title }));
       return;
     }
     if (item.kind === "layout_block") {
@@ -446,7 +449,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           layout_prompt: item.prompt_snippet || item.title,
         },
       }));
-      pushToast("success", `已应用版式积木「${item.title}」`);
+      pushToast("success", t("studio.toast.appliedLayout", { title: item.title }));
       return;
     }
 
@@ -471,7 +474,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         rawPrompt:
           !s.rawPrompt.trim() && item.prompt_snippet ? item.prompt_snippet : s.rawPrompt,
       }));
-      pushToast("success", `已添加参考图「${item.title}」`);
+      pushToast("success", t("studio.toast.addedRef", { title: item.title }));
     }
   },
 
@@ -480,11 +483,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const { pushToast } = useSettingsStore.getState();
     const effectivePromptModelId = resolveEffectivePromptModelId(s.promptModelId);
     if (!effectivePromptModelId) {
-      pushToast("error", "请先在设置中绑定「Prompt 完善模型」");
+      pushToast("error", t("studio.toast.bindPromptModel"));
       return;
     }
     if (!s.rawPrompt.trim()) {
-      pushToast("error", "请先输入你的画面想法");
+      pushToast("error", t("studio.toast.enterRawIdea"));
       return;
     }
     const streamId = crypto.randomUUID();
@@ -496,7 +499,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         revisions: prependRevisionSnapshot(
           prev.revisions,
           prev.refinedPrompt,
-          `完善前快照 #${prev.revisions.length + 1}`,
+          t("studio.rev.beforeRefine", { index: prev.revisions.length + 1 }),
           now,
         ),
       }));
@@ -527,7 +530,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         streamingText: "",
         polishTurns: dropDanglingUserTurn(prev.polishTurns),
       }));
-      pushToast("error", `启动完善失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.startRefineFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -536,12 +539,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const { pushToast } = useSettingsStore.getState();
     const effectivePromptModelId = resolveEffectivePromptModelId(s.promptModelId);
     if (!effectivePromptModelId) {
-      pushToast("error", "请先在设置中绑定「Prompt 完善模型」");
+      pushToast("error", t("studio.toast.bindPromptModel"));
       return;
     }
     const basePrompt = s.refinedPrompt.trim() || s.rawPrompt.trim();
     if (!basePrompt) {
-      pushToast("error", "请先在创作台输入「原始想法」或「生图 Prompt」");
+      pushToast("error", t("studio.toast.enterIdeaOrPrompt"));
       return;
     }
     const streamId = crypto.randomUUID();
@@ -555,7 +558,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       revisions: prependRevisionSnapshot(
         prev.revisions,
         prev.refinedPrompt,
-        `微调前 #${prev.revisions.length + 1}`,
+        t("studio.rev.beforePolish", { index: prev.revisions.length + 1 }),
         now,
       ),
       polishTurns: nextTurns,
@@ -580,7 +583,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         streamingText: "",
         polishTurns: dropDanglingUserTurn(prev.polishTurns),
       }));
-      pushToast("error", `微调失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.polishFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -601,7 +604,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       models.find((m) => m.id === s.promptModelId);
 
     if (!visionModel) {
-      pushToast("error", "请先配置支持 Vision 看图的 Prompt 模型");
+      pushToast("error", t("studio.toast.needVisionModel"));
       return;
     }
 
@@ -614,39 +617,39 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         revisions: [
           {
             id: crypto.randomUUID(),
-            label: `看图反推 (${slot.label})`,
+            label: t("studio.rev.reverse", { label: localizeDefaultRefLabel(slot.label) }),
             text: prompt,
             createdAt: Date.now(),
           },
           ...prev.revisions,
         ].slice(0, 12),
       }));
-      pushToast("success", "已完成看图反推 Prompt");
+      pushToast("success", t("studio.toast.reverseSuccess"));
     } catch (err) {
       set({ reversingSlotId: null });
-      pushToast("error", `看图反推失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.reverseFailed", { error: formatAppError(err) }));
     }
   },
 
   restoreRevision: (rev) => {
     set({ refinedPrompt: rev.text });
-    useSettingsStore.getState().pushToast("info", `已恢复版本「${rev.label}」`);
+    useSettingsStore.getState().pushToast("info", t("studio.toast.restoredRevision", { label: rev.label }));
   },
 
   submitGeneration: async () => {
     const s = get();
     const { pushToast } = useSettingsStore.getState();
     if (!s.imageModelId) {
-      pushToast("error", "请先选择或配置生图模型");
+      pushToast("error", t("studio.toast.selectImageModel"));
       return null;
     }
     if (!s.rawPrompt.trim() && !s.refinedPrompt.trim()) {
-      pushToast("error", "请输入画面想法或完善后的 Prompt");
+      pushToast("error", t("studio.toast.enterPromptBeforeGen"));
       return null;
     }
     const parsedExtra = parseExtraBodyJson(s.extraBodyText);
     if (!parsedExtra.valid) {
-      pushToast("error", `扩展参数 JSON 错误: ${parsedExtra.error}`);
+      pushToast("error", t("studio.toast.extraJsonError", { error: parsedExtra.error }));
       return null;
     }
 
@@ -678,10 +681,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         source_generation_id: s.sourceGenerationId,
       });
       await get().refreshJobs();
-      pushToast("info", "生图任务已提交后台队列");
+      pushToast("info", t("studio.toast.jobSubmitted"));
       return jobId;
     } catch (err) {
-      pushToast("error", `提交生图任务失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.jobSubmitFailed", { error: formatAppError(err) }));
       return null;
     }
   },
@@ -758,7 +761,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     });
 
     setActiveTab("studio");
-    pushToast("success", "已复刻成品配方（干净新起点，已记住复刻来源）");
+    pushToast("success", t("studio.toast.remixed"));
   },
 
   handleStreamEvent: (streamId, fullText, done, error) => {
@@ -771,7 +774,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         streamingText: "",
         polishTurns: dropDanglingUserTurn(prev.polishTurns),
       }));
-      useSettingsStore.getState().pushToast("error", `Prompt 流式输出错误: ${error}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("studio.toast.streamError", { error: formatAppError(error) }));
       return;
     }
     if (fullText) {
@@ -795,7 +800,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           ? [
               {
                 id: crypto.randomUUID(),
-                label: mode === "polish" ? "微调结果" : "AI 完善结果",
+                label:
+                  mode === "polish" ? t("studio.rev.polishResult") : t("studio.rev.refineResult"),
                 text: trimmed,
                 createdAt: Date.now(),
               },

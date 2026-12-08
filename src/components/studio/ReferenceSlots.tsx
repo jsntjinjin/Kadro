@@ -1,5 +1,8 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { Eye, FolderPlus, Loader2, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { getReferenceRoleLabel, localizeDefaultRefLabel } from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { REFERENCE_ROLE_LABELS } from "@/lib/presets";
 import { api, packThumbUrl, vaultAssetUrl } from "@/lib/tauri-api";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -34,6 +37,7 @@ function slotPreviewUrl(slot: ReferenceImageSlot): string {
 }
 
 export function ReferenceSlots() {
+  const { locale, t } = useI18n();
   const {
     referenceImages,
     identityGuardEnabled,
@@ -60,7 +64,7 @@ export function ReferenceSlots() {
         addReferenceSlot(slot);
       }
     } catch (err) {
-      pushToast("error", `导入参考图失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.importRefFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -69,23 +73,23 @@ export function ReferenceSlots() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
-            参考图槽位 ({referenceImages.length})
+            {t("studio.refs.title", { count: referenceImages.length })}
           </span>
           <div className="flex items-center gap-1.5">
             <Switch
               checked={identityGuardEnabled}
               onCheckedChange={setIdentityGuardEnabled}
             />
-            <span className="text-xs text-[var(--text-secondary)]">主体守卫 (identityGuard)</span>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {t("studio.refs.identityGuard")}
+            </span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="inline-flex text-[var(--text-muted)] cursor-help">
                   <ShieldCheck className="h-3.5 w-3.5" />
                 </span>
               </TooltipTrigger>
-              <TooltipContent>
-                开启后，当存在多张带角色标记的参考图（如「主体」+「姿势」+「服装」）时，自动向生图与润色模型注入身份防串扰约束。
-              </TooltipContent>
+              <TooltipContent>{t("studio.refs.identityGuardTip")}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -93,18 +97,18 @@ export function ReferenceSlots() {
         <div className="flex items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => setPackDrawerOpen(true)}>
             <FolderPlus className="h-3.5 w-3.5" />
-            从外挂素材包挑选
+            {t("studio.refs.pickFromPack")}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => void handlePickFiles()}>
             <Upload className="h-3.5 w-3.5" />
-            上传本地参考图
+            {t("studio.refs.uploadLocal")}
           </Button>
         </div>
       </div>
 
       {referenceImages.length === 0 ? (
         <div className="flex items-center justify-center rounded-md border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 py-5 text-xs text-[var(--text-muted)]">
-          暂无参考图。纯文生图可直接生成；需要垫图、换姿势/穿搭或看图反推 Prompt 时可点击上方添加。
+          {t("studio.refs.empty")}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -126,7 +130,7 @@ export function ReferenceSlots() {
 
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <div className="truncate text-xs font-medium text-[var(--text-primary)]">
-                  {slot.label}
+                  {localizeDefaultRefLabel(slot.label, locale)}
                 </div>
 
                 <Select
@@ -139,7 +143,7 @@ export function ReferenceSlots() {
                   <SelectContent>
                     {(Object.keys(REFERENCE_ROLE_LABELS) as ReferenceRole[]).map((r) => (
                       <SelectItem key={r} value={r}>
-                        {REFERENCE_ROLE_LABELS[r]}
+                        {getReferenceRoleLabel(r, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -158,7 +162,7 @@ export function ReferenceSlots() {
                     ) : (
                       <Eye className="h-3 w-3" />
                     )}
-                    反推词
+                    {t("studio.refs.reverseBtn")}
                   </Button>
                   <Button
                     size="sm"

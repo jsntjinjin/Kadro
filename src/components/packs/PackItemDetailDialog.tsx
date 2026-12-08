@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Plus, Tag } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { formatAuxImageLabel, formatPackRole, parsePackItemMetaEntries } from "@/lib/packMeta";
 import { packImageUrl } from "@/lib/tauri-api";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -26,9 +28,11 @@ export function PackItemDetailDialog({
   item,
   onClose,
   onInject,
-  injectLabel = "用图",
+  injectLabel,
   onSelectTag,
 }: PackItemDetailDialogProps) {
+  const { locale, t } = useI18n();
+  const effectiveInjectLabel = injectLabel ?? t("packs.detail.useImage");
   const [activeRelPath, setActiveRelPath] = useState("");
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
@@ -43,18 +47,23 @@ export function PackItemDetailDialog({
     if (item.image_rel_path) {
       list.push({
         relPath: item.image_rel_path,
-        label: item.subcategory ? `主图 · ${item.subcategory}` : "主图",
+        label: item.subcategory
+          ? t("packs.detail.mainImageSub", { sub: item.subcategory })
+          : t("packs.detail.mainImage"),
       });
     }
     item.aux_images.forEach((relPath, idx) => {
       if (relPath && relPath !== item.image_rel_path) {
-        list.push({ relPath, label: formatAuxImageLabel(relPath, idx) });
+        list.push({ relPath, label: formatAuxImageLabel(relPath, idx, locale) });
       }
     });
     return list;
-  }, [item]);
+  }, [item, locale, t]);
 
-  const metaEntries = useMemo(() => (item ? parsePackItemMetaEntries(item) : []), [item]);
+  const metaEntries = useMemo(
+    () => (item ? parsePackItemMetaEntries(item, locale) : []),
+    [item, locale],
+  );
 
   const activeEntry =
     galleryImages.find((g) => g.relPath === activeRelPath) ?? galleryImages[0] ?? null;
@@ -64,10 +73,12 @@ export function PackItemDetailDialog({
     try {
       await navigator.clipboard.writeText(item.prompt_snippet);
       setCopiedPrompt(true);
-      useSettingsStore.getState().pushToast("success", "已复制关键词");
+      useSettingsStore.getState().pushToast("success", t("packs.detail.copiedPrompt"));
       setTimeout(() => setCopiedPrompt(false), 1600);
     } catch (err) {
-      useSettingsStore.getState().pushToast("error", `复制失败: ${String(err)}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("packs.detail.copyFailed", { error: formatAppError(err, locale) }));
     }
   };
 
@@ -99,7 +110,7 @@ export function PackItemDetailDialog({
             <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
               <DialogTitle className="truncate text-base">{item.title}</DialogTitle>
               <DialogDescription className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <Badge>{formatPackRole(item.role)}</Badge>
+                <Badge>{formatPackRole(item.role, locale)}</Badge>
                 {item.category ? <Badge>{item.category}</Badge> : null}
                 {item.subcategory ? <Badge>{item.subcategory}</Badge> : null}
                 {item.is_nsfw ? (
@@ -161,7 +172,7 @@ export function PackItemDetailDialog({
                   {metaEntries.length > 0 ? (
                     <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
                       <div className="mb-2 text-[11px] font-medium text-[var(--text-secondary)]">
-                        素材参数
+                        {t("packs.detail.metaTitle")}
                       </div>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                         {metaEntries.map((entry) => (
@@ -183,7 +194,7 @@ export function PackItemDetailDialog({
                     <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
                       <div className="mb-2 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                         <Tag className="h-3 w-3" />
-                        标签 ({item.tags.length})
+                        {t("packs.detail.tagsTitle", { count: item.tags.length })}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {item.tags.map((tag) =>
@@ -196,7 +207,7 @@ export function PackItemDetailDialog({
                                 onClose();
                               }}
                               className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                              title={`按「${tag}」筛选`}
+                              title={t("packs.card.filterByTag", { tag })}
                             >
                               {tag}
                             </button>
@@ -214,7 +225,7 @@ export function PackItemDetailDialog({
                     <div className="flex flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                          提示词 / 关键词描述
+                          {t("packs.detail.promptTitle")}
                         </span>
                         <button
                           type="button"
@@ -224,12 +235,12 @@ export function PackItemDetailDialog({
                           {copiedPrompt ? (
                             <>
                               <Check className="h-3 w-3 text-[var(--status-success)]" />
-                              已复制
+                              {t("packs.detail.copied")}
                             </>
                           ) : (
                             <>
                               <Copy className="h-3 w-3" />
-                              复制
+                              {t("packs.detail.copy")}
                             </>
                           )}
                         </button>
@@ -244,13 +255,16 @@ export function PackItemDetailDialog({
                 {onInject ? (
                   <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border-subtle)] p-3.5">
                     <Button variant="secondary" size="sm" onClick={onClose}>
-                      关闭
+                      {t("packs.detail.close")}
                     </Button>
                     <Button variant="primary" size="sm" onClick={handleInject}>
                       <Plus className="h-3.5 w-3.5" />
                       {activeRelPath && activeRelPath !== item.image_rel_path && activeEntry
-                        ? `${injectLabel}（${activeEntry.label}）`
-                        : injectLabel}
+                        ? t("packs.detail.useImageSub", {
+                            label: effectiveInjectLabel,
+                            sub: activeEntry.label,
+                          })
+                        : effectiveInjectLabel}
                     </Button>
                   </div>
                 ) : null}

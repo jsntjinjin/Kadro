@@ -1,0 +1,81 @@
+import type { zhPacks } from "../zh-CN/packs";
+
+export const enPacks: Record<keyof typeof zhPacks, string> = {
+  "packs.toast.searchFailed": "Failed to search pack items: {{error}}",
+  "packs.toast.mounted": "Mounted \"{{name}}\" ({{count}} items indexed)",
+  "packs.toast.mountFailed": "Failed to mount pack: {{error}}",
+  "packs.toast.rescanned": "Rescanned \"{{name}}\" ({{count}} items)",
+  "packs.toast.rescanFailed": "Rescan failed: {{error}}",
+  "packs.toast.unmounted": "Unmounted external pack",
+
+  "packs.type.kadro": "Standard Pack",
+  "packs.type.ai_pose_gallery": "Pose Library",
+  "packs.type.handraw_style": "Style Recipe Pack",
+  "packs.type.generic_folder": "Image Folder",
+
+  "packs.sidebar.title": "Asset Packs",
+  "packs.sidebar.subtitle": "Zero-copy local reference directories",
+  "packs.sidebar.mount": "Mount",
+  "packs.sidebar.sfwFilter": "SFW Safety Filter",
+  "packs.sidebar.allMounted": "All Mounted Packs",
+  "packs.sidebar.itemCount": "{{count}} items",
+  "packs.sidebar.rescanTitle": "Rescan pack",
+  "packs.sidebar.unmountTitle": "Unmount pack",
+  "packs.sidebar.specTitle":
+    "View and copy the External Pack Specification (ready for collaborators or AI Agents)",
+  "packs.sidebar.specBtn": "Pack Spec Guide",
+
+  "packs.filter.searchPlaceholder": "Full-text search: pose, wardrobe tags, style keywords...",
+  "packs.filter.rolePlaceholder": "Role",
+  "packs.filter.allRoles": "All Roles",
+  "packs.filter.categoryPlaceholder": "Category",
+  "packs.filter.allCategories": "All Categories",
+  "packs.filter.totalCount": "{{count}} items",
+
+  "packs.empty.noPacksDesc":
+    "Mount folders with a kadro-pack.json manifest or any local image directory. Originals stay untouched locally with instant FTS5 full-text indexing.",
+  "packs.empty.chooseFolder": "Mount Local Folder",
+  "packs.empty.viewSpec": "View Pack Spec",
+  "packs.empty.noMatch": "No matching assets",
+
+  "packs.card.previewTitle": "Click to inspect full metadata & preview",
+  "packs.card.auxCount": "+{{count}} aux",
+  "packs.card.details": "Details",
+  "packs.card.uncategorized": "Uncategorized",
+  "packs.card.useImage": "Use",
+  "packs.card.filterByTag": "Filter by \"{{tag}}\"",
+  "packs.pagination.loading": "Loading...",
+  "packs.pagination.loadMore": "Load More ({{loaded}}/{{total}})",
+  "packs.pagination.allLoaded": "All {{total}} items loaded",
+
+  "packs.detail.mainImage": "Primary",
+  "packs.detail.mainImageSub": "Primary · {{sub}}",
+  "packs.detail.copiedPrompt": "Keywords copied",
+  "packs.detail.copyFailed": "Copy failed: {{error}}",
+  "packs.detail.metaTitle": "Asset Metadata",
+  "packs.detail.tagsTitle": "Tags ({{count}})",
+  "packs.detail.promptTitle": "Prompt / Keyword Snippet",
+  "packs.detail.copied": "Copied",
+  "packs.detail.copy": "Copy",
+  "packs.detail.close": "Close",
+  "packs.detail.useImage": "Use",
+  "packs.detail.useImageSub": "{{label}} ({{sub}})",
+
+  "packs.spec.title": "External Pack Specification",
+  "packs.spec.desc":
+    "Copy the full Markdown spec to share with AI Agents or collaborators for generating and validating asset packs.",
+  "packs.spec.copyFailed": "Copy failed: {{error}}",
+  "packs.spec.copiedSnippet": "Copied {{lang}} snippet",
+  "packs.spec.codeFallbackLang": "code",
+  "packs.spec.copiedCode": "Copied",
+  "packs.spec.copyCode": "Copy Code",
+  "packs.spec.copiedFullToast":
+    "Copied full Markdown spec — ready to paste to another Agent",
+  "packs.spec.copiedFullBtn": "Copied Full Spec",
+  "packs.spec.copyFullBtn": "Copy Full Spec",
+  "packs.spec.copiedJsonToast": "Copied kadro-pack.json example template",
+  "packs.spec.copiedJsonBtn": "Copied JSON Example",
+  "packs.spec.copyJsonBtn": "Copy JSON Example",
+  "packs.spec.viewRendered": "Reader View",
+  "packs.spec.viewRaw": "Raw Markdown",
+} as const;

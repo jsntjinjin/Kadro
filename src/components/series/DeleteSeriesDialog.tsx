@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n";
 import { vaultAssetUrl } from "@/lib/tauri-api";
 import type { SeriesDeleteSummary } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +24,7 @@ export function DeleteSeriesDialog({
   onCancel,
   onConfirm,
 }: DeleteSeriesDialogProps) {
+  const { t } = useI18n();
   const [acknowledged, setAcknowledged] = useState(false);
 
   useEffect(() => {
@@ -43,11 +45,14 @@ export function DeleteSeriesDialog({
     >
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>确认彻底删除套图</DialogTitle>
+          <DialogTitle>{t("series.deleteDialog.title")}</DialogTitle>
           <DialogDescription>
             {summary && summary.asset_count > 0
-              ? `将永久删除该套图规划、全部 ${summary.page_count} 个分镜页面以及其下已生成的 ${summary.asset_count} 张图片（含历史版本、本地原图与缩略图），此操作无法撤销。`
-              : `将永久删除该套图规划及全部 ${summary?.page_count ?? 0} 个分镜页面（当前尚未生成图片），此操作无法撤销。`}
+              ? t("series.deleteDialog.descWithAssets", {
+                  pages: summary.page_count,
+                  assets: summary.asset_count,
+                })
+              : t("series.deleteDialog.descNoAssets", { pages: summary?.page_count ?? 0 })}
           </DialogDescription>
         </DialogHeader>
 
@@ -56,10 +61,13 @@ export function DeleteSeriesDialog({
             <div className="space-y-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
               <div className="min-w-0 text-xs">
                 <div className="truncate font-medium text-[var(--text-primary)]">
-                  {summary.title || "未命名套图"}
+                  {summary.title || t("common.untitledSeries")}
                 </div>
                 <div className="mt-1 text-[11px] text-[var(--text-muted)]">
-                  {summary.page_count} 个分镜页 · {summary.asset_count} 张已生成图片
+                  {t("series.deleteDialog.summary", {
+                    pages: summary.page_count,
+                    assets: summary.asset_count,
+                  })}
                 </div>
               </div>
 
@@ -92,21 +100,23 @@ export function DeleteSeriesDialog({
               />
               <span className="leading-relaxed text-[var(--text-primary)]">
                 {summary.asset_count > 0
-                  ? `我确认彻底删除该套图及其下已生成的 ${summary.asset_count} 张图片（含本地文件，无法恢复）`
-                  : "我确认彻底删除该套图及其全部分镜规划（无法恢复）"}
+                  ? t("series.deleteDialog.confirmWithAssets", { assets: summary.asset_count })
+                  : t("series.deleteDialog.confirmNoAssets")}
               </span>
             </label>
 
             <div className="flex justify-end gap-2">
               <Button variant="secondary" disabled={deleting} onClick={onCancel}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"
                 disabled={!acknowledged || deleting}
                 onClick={() => void onConfirm(summary.series_id)}
               >
-                {deleting ? "删除中..." : "确认彻底删除"}
+                {deleting
+                  ? t("series.deleteDialog.deleting")
+                  : t("series.deleteDialog.confirmBtn")}
               </Button>
             </div>
           </div>

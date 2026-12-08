@@ -12,6 +12,9 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { getPageRoleLabel, localizeDefaultRefLabel } from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { PAGE_ROLE_LABELS } from "@/lib/presets";
 import { api, packThumbUrl, vaultAssetUrl } from "@/lib/tauri-api";
 import { cn } from "@/lib/utils";
@@ -37,14 +40,6 @@ function refThumbUrl(slot: ReferenceImageSlot): string {
   return vaultAssetUrl(slot.local_path);
 }
 
-const STATUS_BADGE: Record<string, { label: string; variant: "neutral" | "warning" | "success" | "danger" }> = {
-  pending: { label: "待生成", variant: "neutral" },
-  running: { label: "生成中", variant: "warning" },
-  succeeded: { label: "已完成", variant: "success" },
-  failed: { label: "失败", variant: "danger" },
-  cancelled: { label: "已取消", variant: "neutral" },
-};
-
 export function SeriesPageCard({
   page,
   total,
@@ -56,6 +51,7 @@ export function SeriesPageCard({
   onRequestDeleteHistoryAsset?: (page: SeriesPage, asset: SeriesPageAsset) => void;
   onRequestDeletePage?: (page: SeriesPage) => void;
 }) {
+  const { locale, t } = useI18n();
   const {
     savePage,
     deletePage,
@@ -82,7 +78,17 @@ export function SeriesPageCard({
   }, [page.id, page.title, page.copy_text, page.prompt, page.page_role]);
 
   const pageRefs = parseJsonSafe<ReferenceImageSlot[]>(page.page_refs_json, []);
-  const statusInfo = STATUS_BADGE[page.status] ?? STATUS_BADGE.pending;
+  const statusBadgeMap: Record<
+    string,
+    { label: string; variant: "neutral" | "warning" | "success" | "danger" }
+  > = {
+    pending: { label: t("series.page.status.pending"), variant: "neutral" },
+    running: { label: t("series.page.status.running"), variant: "warning" },
+    succeeded: { label: t("series.page.status.succeeded"), variant: "success" },
+    failed: { label: t("series.page.status.failed"), variant: "danger" },
+    cancelled: { label: t("series.page.status.cancelled"), variant: "neutral" },
+  };
+  const statusInfo = statusBadgeMap[page.status] ?? statusBadgeMap.pending;
   const historyAssets = page.history_assets ?? [];
 
   const commitEdits = (nextRole?: string) => {
@@ -115,7 +121,7 @@ export function SeriesPageCard({
         await addPageRef(page.id, slot);
       }
     } catch (err) {
-      pushToast("error", `导入参考图失败: ${String(err)}`);
+      pushToast("error", t("series.toast.importPageRefFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -139,9 +145,9 @@ export function SeriesPageCard({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(PAGE_ROLE_LABELS).map(([k, label]) => (
+                {Object.keys(PAGE_ROLE_LABELS).map((k) => (
                   <SelectItem key={k} value={k}>
-                    {label}
+                    {getPageRoleLabel(k, locale)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -157,7 +163,7 @@ export function SeriesPageCard({
             className="h-6 w-6"
             disabled={page.page_index === 0}
             onClick={() => void movePage(page.id, -1)}
-            title="前移"
+            title={t("series.page.moveUp")}
           >
             <ArrowUp className="h-3 w-3" />
           </Button>
@@ -167,7 +173,7 @@ export function SeriesPageCard({
             className="h-6 w-6"
             disabled={page.page_index >= total - 1}
             onClick={() => void movePage(page.id, 1)}
-            title="后移"
+            title={t("series.page.moveDown")}
           >
             <ArrowDown className="h-3 w-3" />
           </Button>
@@ -176,7 +182,7 @@ export function SeriesPageCard({
             variant="ghost"
             className="h-6 w-6 text-[var(--status-danger)]"
             onClick={() => (onRequestDeletePage ? onRequestDeletePage(page) : void deletePage(page.id))}
-            title="删除该页"
+            title={t("series.page.delete")}
           >
             <Trash2 className="h-3 w-3" />
           </Button>
@@ -188,7 +194,7 @@ export function SeriesPageCard({
         {page.status === "running" ? (
           <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
             <Loader2 className="h-5 w-5 animate-spin" />
-            <span>正在生成该页...</span>
+            <span>{t("series.page.generating")}</span>
           </div>
         ) : page.thumb_path ? (
           <>
@@ -206,7 +212,7 @@ export function SeriesPageCard({
                 type="button"
                 onClick={() => setLightboxUrl(vaultAssetUrl(page.file_path!))}
                 className="absolute right-2 top-2 rounded bg-black/70 p-1 text-white cursor-pointer"
-                title="查看大图"
+                title={t("series.page.viewFull")}
               >
                 <Maximize2 className="h-3.5 w-3.5" />
               </button>
@@ -215,9 +221,11 @@ export function SeriesPageCard({
         ) : (
           <div className="flex min-h-32 items-center justify-center px-4 text-center text-[11px] text-[var(--text-muted)]">
             {page.error_message ? (
-              <span className="text-[var(--status-danger)]">{page.error_message}</span>
+              <span className="text-[var(--status-danger)]">
+                {formatAppError(page.error_message, locale)}
+              </span>
             ) : (
-              "待生成预览"
+              t("series.page.pendingPreview")
             )}
           </div>
         )}
@@ -229,9 +237,9 @@ export function SeriesPageCard({
           <div className="mb-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1">
               <History className="h-3 w-3" />
-              本页历史出图 ({historyAssets.length})
+              {t("series.page.historyTitle", { count: historyAssets.length })}
             </span>
-            <span>点击切换当前选用</span>
+            <span>{t("series.page.historyHint")}</span>
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-0.5">
             {historyAssets.map((hist, idx) => {
@@ -247,7 +255,7 @@ export function SeriesPageCard({
                       ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
                       : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
                   )}
-                  title={`版本 v${ver}${isActive ? " (当前选用)" : ""}`}
+                  title={`${t("series.page.historyTooltip", { ver })}${isActive ? t("series.page.historyActive") : ""}`}
                 >
                   <img
                     src={vaultAssetUrl(hist.thumb_path)}
@@ -265,7 +273,7 @@ export function SeriesPageCard({
                         onRequestDeleteHistoryAsset(page, hist);
                       }}
                       className="absolute right-0 top-0 rounded-bl bg-black/80 p-0.5 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--status-danger)] cursor-pointer"
-                      title="删除此版本"
+                      title={t("series.page.deleteVersion")}
                     >
                       <X className="h-2.5 w-2.5" />
                     </button>
@@ -280,7 +288,9 @@ export function SeriesPageCard({
       {/* Editable Content */}
       <div className="flex flex-1 flex-col gap-2.5 p-3 text-xs">
         <div>
-          <label className="mb-1 block text-[10px] text-[var(--text-muted)]">页面标题</label>
+          <label className="mb-1 block text-[10px] text-[var(--text-muted)]">
+            {t("series.page.titleLabel")}
+          </label>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -291,19 +301,21 @@ export function SeriesPageCard({
 
         <div>
           <label className="mb-1 block text-[10px] text-[var(--text-muted)]">
-            画面内文案（可选，将要求模型精准渲染）
+            {t("series.page.copyLabel")}
           </label>
           <input
             value={copyText}
             onChange={(e) => setCopyText(e.target.value)}
             onBlur={() => commitEdits()}
-            placeholder="例如：01 侧身微仰抬头看镜头"
+            placeholder={t("series.page.copyPlaceholder")}
             className="h-7 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs"
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-[10px] text-[var(--text-muted)]">本页场景 Prompt</label>
+          <label className="mb-1 block text-[10px] text-[var(--text-muted)]">
+            {t("series.page.promptLabel")}
+          </label>
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
@@ -317,7 +329,7 @@ export function SeriesPageCard({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] text-[var(--text-muted)]">
-              本页专属参考图 ({pageRefs.length})
+              {t("series.page.refsLabel", { count: pageRefs.length })}
             </span>
             <div className="flex items-center gap-1">
               <Button
@@ -327,7 +339,7 @@ export function SeriesPageCard({
                 onClick={() => setPackPickerTarget({ type: "page", pageId: page.id })}
               >
                 <FolderPlus className="h-3 w-3" />
-                素材包
+                {t("series.page.pack")}
               </Button>
               <Button
                 size="sm"
@@ -336,7 +348,7 @@ export function SeriesPageCard({
                 onClick={() => void handleUploadPageRef()}
               >
                 <Upload className="h-3 w-3" />
-                上传
+                {t("series.page.upload")}
               </Button>
             </div>
           </div>
@@ -353,7 +365,9 @@ export function SeriesPageCard({
                     alt={slot.label}
                     className="h-5 w-5 rounded-xs object-cover"
                   />
-                  <span className="max-w-20 truncate">{slot.label}</span>
+                  <span className="max-w-20 truncate">
+                    {localizeDefaultRefLabel(slot.label, locale)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => void removePageRef(page.id, slot.id)}
@@ -378,7 +392,7 @@ export function SeriesPageCard({
           onClick={() => void generateSinglePage(page.id)}
         >
           <Play className="h-3 w-3" />
-          {page.status === "succeeded" ? "重新生成该页" : "生成该页"}
+          {page.status === "succeeded" ? t("series.page.regenPage") : t("series.page.genPage")}
         </Button>
       </div>
     </div>

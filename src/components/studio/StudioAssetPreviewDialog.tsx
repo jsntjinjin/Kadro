@@ -12,6 +12,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { api, vaultAssetUrl } from "@/lib/tauri-api";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { GalleryItem, GenerationParams } from "@/types";
@@ -58,6 +60,7 @@ export function StudioAssetPreviewDialog({
   onRequestDelete,
   onOpenInGallery,
 }: StudioAssetPreviewDialogProps) {
+  const { locale, t } = useI18n();
   const { pushToast } = useSettingsStore();
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
@@ -120,10 +123,10 @@ export function StudioAssetPreviewDialog({
     try {
       await navigator.clipboard.writeText(primaryPrompt);
       setCopiedPrompt(true);
-      pushToast("success", "已复制 Prompt");
+      pushToast("success", t("studio.toast.promptCopied"));
       setTimeout(() => setCopiedPrompt(false), 1600);
     } catch (err) {
-      pushToast("error", `复制失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.copyFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -131,9 +134,9 @@ export function StudioAssetPreviewDialog({
     if (!currentItem) return;
     try {
       await api.copyAssetToClipboard(currentItem.asset.id);
-      pushToast("success", "图片已复制到剪贴板");
+      pushToast("success", t("studio.toast.imageCopied"));
     } catch (err) {
-      pushToast("error", `复制失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.copyFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -147,9 +150,9 @@ export function StudioAssetPreviewDialog({
     if (!target) return;
     try {
       await api.exportAsset(currentItem.asset.id, target);
-      pushToast("success", "原图已导出");
+      pushToast("success", t("studio.toast.exported"));
     } catch (err) {
-      pushToast("error", `导出失败: ${String(err)}`);
+      pushToast("error", t("studio.toast.exportFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -167,7 +170,7 @@ export function StudioAssetPreviewDialog({
           <>
             <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
               <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
-                <span>最近出图预览</span>
+                <span>{t("studio.preview.title")}</span>
                 {items.length > 1 ? (
                   <span className="text-xs font-normal text-[var(--text-muted)]">
                     {currentIndex + 1} / {items.length}
@@ -180,7 +183,9 @@ export function StudioAssetPreviewDialog({
                     {currentItem.asset.width} × {currentItem.asset.height}
                   </Badge>
                 ) : null}
-                {params.size ? <Badge>比例 {params.size}</Badge> : null}
+                {params.size ? (
+                  <Badge>{t("studio.preview.ratioBadge", { size: params.size })}</Badge>
+                ) : null}
                 {params.resolution ? <Badge>{params.resolution}</Badge> : null}
                 {params.quality ? <Badge>{params.quality}</Badge> : null}
                 {formatExt ? <Badge>{formatExt}</Badge> : null}
@@ -188,7 +193,9 @@ export function StudioAssetPreviewDialog({
                   <Badge>{currentItem.generation.image_model_id}</Badge>
                 ) : null}
                 <span className="text-[11px] text-[var(--text-muted)]">
-                  {new Date(currentItem.asset.created_at).toLocaleString()}
+                  {new Date(currentItem.asset.created_at).toLocaleString(
+                    locale === "en" ? "en-US" : "zh-CN",
+                  )}
                 </span>
               </DialogDescription>
             </DialogHeader>
@@ -200,7 +207,7 @@ export function StudioAssetPreviewDialog({
                   <button
                     type="button"
                     onClick={() => stepItem(-1)}
-                    title="上一张 (←)"
+                    title={t("studio.preview.prevKey")}
                     className="absolute left-3 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -217,7 +224,7 @@ export function StudioAssetPreviewDialog({
                   <button
                     type="button"
                     onClick={() => stepItem(1)}
-                    title="下一张 (→)"
+                    title={t("studio.preview.nextKey")}
                     className="absolute right-3 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
@@ -231,7 +238,7 @@ export function StudioAssetPreviewDialog({
                   <div className="flex flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                        生成 Prompt
+                        {t("studio.preview.promptTitle")}
                       </span>
                       {primaryPrompt ? (
                         <button
@@ -242,26 +249,26 @@ export function StudioAssetPreviewDialog({
                           {copiedPrompt ? (
                             <>
                               <Check className="h-3 w-3 text-[var(--status-success)]" />
-                              已复制
+                              {t("common.copied")}
                             </>
                           ) : (
                             <>
                               <Copy className="h-3 w-3" />
-                              复制
+                              {t("common.copy")}
                             </>
                           )}
                         </button>
                       ) : null}
                     </div>
                     <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--text-primary)]">
-                      {primaryPrompt || "（无文本提示词）"}
+                      {primaryPrompt || t("studio.preview.emptyPrompt")}
                     </p>
                   </div>
 
                   {hasDistinctRawIdea ? (
                     <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
                       <div className="mb-1 text-[10px] font-medium text-[var(--text-muted)]">
-                        原始想法
+                        {t("studio.preview.rawIdea")}
                       </div>
                       <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-[var(--text-secondary)]">
                         {rawIdea}
@@ -281,7 +288,7 @@ export function StudioAssetPreviewDialog({
                       }}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      复刻配方
+                      {t("studio.preview.remix")}
                     </Button>
                     <Button
                       variant="secondary"
@@ -292,18 +299,18 @@ export function StudioAssetPreviewDialog({
                       }}
                     >
                       <ImagePlus className="h-3.5 w-3.5" />
-                      加为参考图
+                      {t("studio.preview.useAsRef")}
                     </Button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant="secondary" size="sm" onClick={() => void handleCopyImage()}>
                       <Copy className="h-3.5 w-3.5" />
-                      复制图片
+                      {t("studio.preview.copyImage")}
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => void handleExport()}>
                       <Download className="h-3.5 w-3.5" />
-                      导出原图
+                      {t("studio.preview.export")}
                     </Button>
                     <Button
                       variant="secondary"
@@ -313,7 +320,9 @@ export function StudioAssetPreviewDialog({
                       <Heart
                         className={`h-3.5 w-3.5 ${currentItem.asset.is_favorite ? "fill-current" : ""}`}
                       />
-                      {currentItem.asset.is_favorite ? "已收藏" : "收藏"}
+                      {currentItem.asset.is_favorite
+                        ? t("studio.preview.favorited")
+                        : t("studio.preview.favorite")}
                     </Button>
                     <Button
                       variant="danger"
@@ -321,7 +330,7 @@ export function StudioAssetPreviewDialog({
                       onClick={() => onRequestDelete(currentItem)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      删除
+                      {t("common.delete")}
                     </Button>
                   </div>
 
@@ -334,11 +343,11 @@ export function StudioAssetPreviewDialog({
                       }}
                       className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
-                      在作品库中查看详情
+                      {t("studio.preview.openInGallery")}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                     <Button variant="ghost" size="sm" onClick={() => onChangeAssetId(null)}>
-                      关闭
+                      {t("common.close")}
                     </Button>
                   </div>
                 </div>

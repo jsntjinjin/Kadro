@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { t } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { filterRecentGalleryItems, type GalleryFilterType } from "@/lib/gallery-grouping";
 import { api } from "@/lib/tauri-api";
 import type { GalleryItem, GenerationRecord, SeriesWithPages } from "@/types";
@@ -137,7 +139,9 @@ export const useGalleryStore = create<GalleryState>((set, get) => ({
       });
     } catch (err) {
       set({ loading: false });
-      useSettingsStore.getState().pushToast("error", `加载作品库失败: ${String(err)}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("gallery.toast.loadFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -197,16 +201,18 @@ export const useGalleryStore = create<GalleryState>((set, get) => ({
           : s.selectedGenerationId,
     }));
     await get().loadGallery();
-    useSettingsStore.getState().pushToast("info", "已删除作品");
+    useSettingsStore.getState().pushToast("info", t("gallery.toast.deletedAsset"));
   },
 
   regenerateGeneration: async (generationId) => {
     try {
       await api.regenerateFromGeneration(generationId);
       await get().loadGallery();
-      useSettingsStore.getState().pushToast("info", "已开始重新生成图片");
+      useSettingsStore.getState().pushToast("info", t("gallery.toast.regenStarted"));
     } catch (err) {
-      useSettingsStore.getState().pushToast("error", `重新生成失败: ${String(err)}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("gallery.toast.regenFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -218,9 +224,11 @@ export const useGalleryStore = create<GalleryState>((set, get) => ({
           s.selectedGenerationId === generationId ? null : s.selectedGenerationId,
       }));
       await get().loadGallery();
-      useSettingsStore.getState().pushToast("info", "已彻底删除该配方");
+      useSettingsStore.getState().pushToast("info", t("gallery.toast.deletedGen"));
     } catch (err) {
-      useSettingsStore.getState().pushToast("error", `删除配方失败: ${String(err)}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("gallery.toast.deleteGenFailed", { error: formatAppError(err) }));
     }
   },
 }));

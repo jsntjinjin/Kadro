@@ -606,7 +606,30 @@ struct RawExtractedTemplate {
     variables: Vec<RawExtractedVar>,
 }
 
+pub fn build_inspiration_extract_system_prompt(ui_locale: &str) -> &'static str {
+    if ui_locale.eq_ignore_ascii_case("en") {
+        "You convert an image generation prompt into a reusable parameterized prompt template.\n\
+Keep the artistic style, lighting, color palette, composition, camera lens, medium, texture, and quality descriptors intact.\n\
+Identify 2 to 5 interchangeable concrete elements (such as subject/character, pose, outfit, scene/background, prop, or quoted text) and replace each with a concise {{variable_key}} placeholder (snake_case identifier, e.g. {{subject}}, {{outfit}}, {{scene}}).\n\
+Respond ONLY with strict JSON in this exact schema (no markdown explanation):\n\
+{\"title\":\"short English title (<=28 chars)\",\"category\":\"one of Portrait|Poster|Product|Illustration|Photography|UI Design|General\",\"tags\":[\"tag1\",\"tag2\"],\"template_prompt\":\"...{{key}}...\",\"variables\":[{\"key\":\"key\",\"label\":\"English UI label\",\"default_value\":\"original value from prompt\"}]}"
+    } else {
+        "You convert an image generation prompt into a reusable parameterized prompt template.\n\
+Keep the artistic style, lighting, color palette, composition, camera lens, medium, texture, and quality descriptors intact.\n\
+Identify 2 to 5 interchangeable concrete elements (such as subject/character, pose, outfit, scene/background, prop, or quoted text) and replace each with a concise {{variable_key}} placeholder (Chinese or snake_case identifier, e.g. {{subject}}, {{outfit}}, {{scene}}).\n\
+Respond ONLY with strict JSON in this exact schema (no markdown explanation):\n\
+{\"title\":\"short Chinese title (<=12 chars)\",\"category\":\"one of 人像|海报|产品|插画|摄影|UI设计|通用\",\"tags\":[\"tag1\",\"tag2\"],\"template_prompt\":\"...{{key}}...\",\"variables\":[{\"key\":\"key\",\"label\":\"Chinese UI label\",\"default_value\":\"original value from prompt\"}]}"
+    }
+}
+
 pub fn parse_extracted_template_json(raw: &str) -> AppResult<ExtractedTemplateDraft> {
+    parse_extracted_template_json_for_locale(raw, false)
+}
+
+pub fn parse_extracted_template_json_for_locale(
+    raw: &str,
+    is_en: bool,
+) -> AppResult<ExtractedTemplateDraft> {
     let trimmed = raw
         .trim()
         .trim_start_matches("```json")
@@ -656,12 +679,20 @@ pub fn parse_extracted_template_json(raw: &str) -> AppResult<ExtractedTemplateDr
         .collect();
 
     let title = if parsed.title.trim().is_empty() {
-        "AI 提炼模板".to_string()
+        if is_en {
+            "AI Extracted Template".to_string()
+        } else {
+            "AI 提炼模板".to_string()
+        }
     } else {
         parsed.title.trim().to_string()
     };
     let category = if parsed.category.trim().is_empty() {
-        "通用".to_string()
+        if is_en {
+            "General".to_string()
+        } else {
+            "通用".to_string()
+        }
     } else {
         parsed.category.trim().to_string()
     };
@@ -680,6 +711,7 @@ pub async fn extract_inspiration_template(
     secrets: &SecretStore,
     model_record_id: &str,
     original_prompt: &str,
+    ui_locale: &str,
 ) -> AppResult<ExtractedTemplateDraft> {
     if original_prompt.trim().is_empty() {
         return Err(AppError::Validation("请先输入或反推原始 Prompt".into()));
@@ -692,11 +724,8 @@ pub async fn extract_inspiration_template(
     let client = build_client(&provider, api_key.as_deref(), 90)?;
     let url = endpoint_url(&provider.base_url, "chat/completions");
 
-    let system_prompt = "You convert an image generation prompt into a reusable parameterized prompt template.\n\
-Keep the artistic style, lighting, color palette, composition, camera lens, medium, texture, and quality descriptors intact.\n\
-Identify 2 to 5 interchangeable concrete elements (such as subject/character, pose, outfit, scene/background, prop, or quoted text) and replace each with a concise {{variable_key}} placeholder (Chinese or snake_case identifier, e.g. {{subject}}, {{outfit}}, {{scene}}).\n\
-Respond ONLY with strict JSON in this exact schema (no markdown explanation):\n\
-{\"title\":\"short Chinese title (<=12 chars)\",\"category\":\"one of 人像|海报|产品|插画|摄影|UI设计|通用\",\"tags\":[\"tag1\",\"tag2\"],\"template_prompt\":\"...{{key}}...\",\"variables\":[{\"key\":\"key\",\"label\":\"Chinese UI label\",\"default_value\":\"original value from prompt\"}]}";
+    let is_en = ui_locale.eq_ignore_ascii_case("en");
+    let system_prompt = build_inspiration_extract_system_prompt(ui_locale);
 
     let body = json!({
         "model": model.model_id,
@@ -726,7 +755,7 @@ Respond ONLY with strict JSON in this exact schema (no markdown explanation):\n\
         .and_then(|s| s.as_str())
         .ok_or_else(|| AppError::Protocol("模型未返回有效文本内容".into()))?;
 
-    parse_extracted_template_json(text)
+    parse_extracted_template_json_for_locale(text, is_en)
 }
 
 #[cfg(test)]

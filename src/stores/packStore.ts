@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { t } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { api } from "@/lib/tauri-api";
 import type { AssetPack, PackFacets, PackItem } from "@/types";
 import { useSettingsStore } from "./settingsStore";
@@ -75,7 +77,9 @@ export const usePackStore = create<PackState>((set, get) => ({
       }));
     } catch (err) {
       set({ loading: false });
-      useSettingsStore.getState().pushToast("error", `检索素材失败: ${String(err)}`);
+      useSettingsStore
+        .getState()
+        .pushToast("error", t("packs.toast.searchFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -86,10 +90,10 @@ export const usePackStore = create<PackState>((set, get) => ({
       const pack = await api.mountAssetPack(folderPath);
       set({ scanning: false, selectedPackId: pack.id });
       await get().loadPacksAndSearch();
-      pushToast("success", `已挂载「${pack.name}」，共索引 ${pack.item_count} 条素材`);
+      pushToast("success", t("packs.toast.mounted", { name: pack.name, count: pack.item_count }));
     } catch (err) {
       set({ scanning: false });
-      pushToast("error", `挂载失败: ${String(err)}`);
+      pushToast("error", t("packs.toast.mountFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -100,10 +104,13 @@ export const usePackStore = create<PackState>((set, get) => ({
       const pack = await api.rescanAssetPack(packId);
       set({ scanning: false });
       await get().loadPacksAndSearch();
-      pushToast("success", `已重新扫描「${pack.name}」(${pack.item_count} 条)`);
+      pushToast(
+        "success",
+        t("packs.toast.rescanned", { name: pack.name, count: pack.item_count }),
+      );
     } catch (err) {
       set({ scanning: false });
-      pushToast("error", `重新扫描失败: ${String(err)}`);
+      pushToast("error", t("packs.toast.rescanFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -113,6 +120,6 @@ export const usePackStore = create<PackState>((set, get) => ({
       set({ selectedPackId: null, selectedCategory: null });
     }
     await get().loadPacksAndSearch();
-    useSettingsStore.getState().pushToast("info", "已卸载外挂素材包");
+    useSettingsStore.getState().pushToast("info", t("packs.toast.unmounted"));
   },
 }));

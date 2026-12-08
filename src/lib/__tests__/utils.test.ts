@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   buildStudioUrl,
   packImageUrl,
@@ -942,10 +942,30 @@ describe("studioStore.syncDefaultModels", () => {
 });
 
 import {
+  getPackSpecJsonExample,
+  getPackSpecMarkdown,
   PACK_SPEC_JSON_EXAMPLE,
   PACK_SPEC_MARKDOWN,
   parseMarkdownBlocks,
 } from "@/lib/packSpec";
+import {
+  getLocale,
+  resolveLocale,
+  setUiLanguage,
+  subscribeLocale,
+  t,
+  tForLocale,
+} from "@/i18n";
+import {
+  canonicalizeInspirationCategory,
+  localizeInspirationCategory,
+  localizeRecipeBlockLabel,
+  localizeTemplate,
+} from "@/i18n/domainHelpers";
+import { formatAppError, localizeJobLabel } from "@/i18n/errorTranslator";
+import { en } from "@/i18n/locales/en";
+import { zhCN, type TranslationKey } from "@/i18n/locales/zh-CN";
+import type { PromptTemplate } from "@/types";
 
 describe("packSpec", () => {
   it("loads EXTERNAL_PACK_SPEC.md with a valid JSON manifest example and unique item IDs", () => {
@@ -968,5 +988,110 @@ describe("packSpec", () => {
     expect(blocks.some((b) => b.type === "code" && b.lang === "json")).toBe(true);
     expect(blocks.some((b) => b.type === "code" && b.lang === "python")).toBe(true);
     expect(blocks.some((b) => b.type === "list")).toBe(true);
+  });
+});
+
+describe("i18n & localization", () => {
+  afterEach(() => {
+    setUiLanguage("system");
+  });
+
+  it("keeps zh-CN and en dictionaries in strict key parity with non-empty strings", () => {
+    const zhKeys = Object.keys(zhCN).sort();
+    const enKeys = Object.keys(en).sort();
+    expect(enKeys).toEqual(zhKeys);
+
+    for (const key of zhKeys as TranslationKey[]) {
+      expect(zhCN[key].trim().length).toBeGreaterThan(0);
+      expect(en[key].trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("resolves locales, notifies subscribers, and interpolates placeholders", () => {
+    expect(resolveLocale("en")).toBe("en");
+    expect(resolveLocale("zh-CN")).toBe("zh-CN");
+    expect(tForLocale("en", "nav.studio")).toBe("Studio");
+    expect(tForLocale("zh-CN", "nav.studio")).toBe("创作台");
+    expect(
+      tForLocale("en", "inspirations.card.usedCount", { count: 4 }),
+    ).toBe("Used 4x");
+
+    let calls = 0;
+    const unsub = subscribeLocale(() => {
+      calls += 1;
+    });
+    const next = setUiLanguage("en");
+    expect(next).toBe("en");
+    expect(getLocale()).toBe("en");
+    expect(t("nav.settings")).toBe("Settings");
+
+    setUiLanguage("zh-CN");
+    expect(getLocale()).toBe("zh-CN");
+    expect(t("nav.settings")).toBe("设置");
+    expect(calls).toBeGreaterThanOrEqual(2);
+    unsub();
+  });
+
+  it("translates backend AppError strings and job labels in English while preserving Chinese", () => {
+    const structured = { code: "validation", message: "参数校验失败: 提示词不能为空" };
+    expect(formatAppError(structured, "en")).toBe(
+      "Validation failed: Prompt cannot be empty",
+    );
+    expect(formatAppError(structured, "zh-CN")).toBe("参数校验失败: 提示词不能为空");
+
+    expect(formatAppError("未找到目标资源: 模型不存在: gpt-image", "en")).toBe(
+      "Not found: Model not found: gpt-image",
+    );
+
+    expect(localizeJobLabel("完善 Prompt 中", "en")).toBe("Refining prompt...");
+    expect(localizeJobLabel("生成: Sunset poster", "en")).toBe(
+      "Generating: Sunset poster",
+    );
+    expect(localizeJobLabel("生成: 日落海报", "zh-CN")).toBe("生成: 日落海报");
+  });
+
+  it("localizes untouched built-in templates and recipe blocks while preserving user edits", () => {
+    const builtin: PromptTemplate = {
+      id: "tpl-general",
+      name: "通用视觉增强",
+      description: "自动补全主体细节、材质纹理、光影氛围与构图层次，适合各类日常创作。",
+      system_prompt: "sys",
+      target_lang: "en",
+      is_builtin: true,
+      sort_order: 0,
+      created_at: 0,
+    };
+    expect(localizeTemplate(builtin, "en").name).toBe("General Visual Enhancement");
+    expect(localizeTemplate(builtin, "zh-CN").name).toBe("通用视觉增强");
+
+    const customized: PromptTemplate = { ...builtin, name: "我的自定义名称" };
+    expect(localizeTemplate(customized, "en").name).toBe("我的自定义名称");
+
+    expect(
+      localizeRecipeBlockLabel("style-editorial-ink", "编辑部钢笔淡彩", "en"),
+    ).toBe("Editorial Ink & Wash");
+    expect(
+      localizeRecipeBlockLabel("style-editorial-ink", "Custom Style Label", "en"),
+    ).toBe("Custom Style Label");
+
+    expect(localizeInspirationCategory("通用", "en")).toBe("General");
+    expect(canonicalizeInspirationCategory("General")).toBe("通用");
+    expect(localizeInspirationCategory("Custom Tag", "en")).toBe("Custom Tag");
+  });
+
+  it("serves localized English External Pack Markdown spec and valid JSON example", () => {
+    const mdEn = getPackSpecMarkdown("en");
+    const jsonEn = getPackSpecJsonExample("en");
+    expect(mdEn).toContain("kadro-pack.json");
+    expect(mdEn).toContain("Kadro External Asset Pack");
+
+    const parsed = JSON.parse(jsonEn) as {
+      name: string;
+      items: Array<{ id: string; title: string }>;
+    };
+    expect(parsed.name.length).toBeGreaterThan(0);
+    expect(parsed.items.length).toBeGreaterThanOrEqual(4);
+    const ids = parsed.items.map((it) => it.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

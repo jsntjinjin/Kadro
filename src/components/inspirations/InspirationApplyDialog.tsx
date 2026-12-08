@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Eraser, Send } from "lucide-react";
+import { useI18n } from "@/i18n";
+import {
+  getReferenceRoleLabel,
+  localizeDefaultRefLabel,
+  localizeInspirationCategory,
+} from "@/i18n/domainHelpers";
 import {
   parseInspirationRefsJson,
   parseInspirationSamplesJson,
@@ -37,6 +43,7 @@ export function InspirationApplyDialog({
   item: InspirationTemplate | null;
   onClose: () => void;
 }) {
+  const { locale, t } = useI18n();
   const { setActiveTab, pushToast } = useSettingsStore();
   const { applyInspirationToStudio } = useStudioStore();
   const studioRefCount = useStudioStore((s) => s.referenceImages.length);
@@ -47,8 +54,8 @@ export function InspirationApplyDialog({
     [item],
   );
   const templateRefs = useMemo(
-    () => (item ? parseInspirationRefsJson(item.reference_images_json) : []),
-    [item],
+    () => (item ? parseInspirationRefsJson(item.reference_images_json, t("common.referenceImage")) : []),
+    [item, t],
   );
   const sampleImages = useMemo(
     () =>
@@ -84,7 +91,7 @@ export function InspirationApplyDialog({
     for (const v of parseVariablesJson(item.variables_json)) {
       init[v.key] = v.default_value;
     }
-    const refs = parseInspirationRefsJson(item.reference_images_json);
+    const refs = parseInspirationRefsJson(item.reference_images_json, t("common.referenceImage"));
     const samples = parseInspirationSamplesJson(
       item.sample_images_json,
       item.image_path,
@@ -118,7 +125,7 @@ export function InspirationApplyDialog({
       for (const r of templateRefs) {
         selectedRefs.push({
           imagePath: r.image_path,
-          label: r.label || item.title || "模板参考图",
+          label: localizeDefaultRefLabel(r.label, locale) || item.title || t("inspirations.fallback.templateRef"),
           role: r.role,
         });
       }
@@ -131,8 +138,8 @@ export function InspirationApplyDialog({
           imagePath: sample.image_path,
           label:
             toAdd.length > 1
-              ? `${item.title || "示例图参考"} #${idx + 1}`
-              : item.title || "示例图参考",
+              ? `${item.title || t("inspirations.fallback.exampleRef")} #${idx + 1}`
+              : item.title || t("inspirations.fallback.exampleRef"),
           role: exampleRefRole,
         });
       });
@@ -153,14 +160,14 @@ export function InspirationApplyDialog({
     void markUsed(item.id);
     setActiveTab("studio");
     onClose();
-    pushToast("success", `已将模板「${item.title}」套用到创作台`);
+    pushToast("success", t("inspirations.toast.appliedToStudio", { title: item.title }));
   };
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>套用灵感模板到创作台</DialogTitle>
+          <DialogTitle>{t("inspirations.apply.title")}</DialogTitle>
           <DialogDescription>
             {item?.title}
             {item?.source_author ? ` · ${item.source_author}` : ""}
@@ -196,11 +203,11 @@ export function InspirationApplyDialog({
                               ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
                               : "border-[var(--border-subtle)] opacity-75 hover:opacity-100"
                           }`}
-                          title={`查看示例图 ${idx + 1}`}
+                          title={t("inspirations.card.viewSampleN", { index: idx + 1 })}
                         >
                           <img
                             src={vaultAssetUrl(s.thumb_path || s.image_path)}
-                            alt={`示例图 ${idx + 1}`}
+                            alt={t("inspirations.editor.sampleAltN", { index: idx + 1 })}
                             className="h-full w-full object-cover"
                           />
                         </button>
@@ -208,26 +215,38 @@ export function InspirationApplyDialog({
                     </div>
                   ) : (
                     <div className="text-center text-[10px] text-[var(--text-muted)]">
-                      示例效果预览
+                      {t("inspirations.apply.samplePreviewCaption")}
                     </div>
                   )}
                 </div>
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge>{item.category || "通用"}</Badge>
+                  <Badge>{localizeInspirationCategory(item.category || "通用", locale)}</Badge>
                   {item.aspect_ratio && item.aspect_ratio !== "auto" && (
                     <Badge>{item.aspect_ratio}</Badge>
                   )}
-                  {sampleImages.length > 1 && <Badge>{sampleImages.length} 张示例图</Badge>}
-                  {variables.length > 0 && <Badge>{variables.length} 个变量</Badge>}
-                  {templateRefs.length > 0 && <Badge>{templateRefs.length} 张参考图</Badge>}
+                  {sampleImages.length > 1 && (
+                    <Badge>
+                      {t("inspirations.apply.samplesCountBadge", { count: sampleImages.length })}
+                    </Badge>
+                  )}
+                  {variables.length > 0 && (
+                    <Badge>
+                      {t("inspirations.apply.varsCountBadge", { count: variables.length })}
+                    </Badge>
+                  )}
+                  {templateRefs.length > 0 && (
+                    <Badge>
+                      {t("inspirations.apply.refsCountBadge", { count: templateRefs.length })}
+                    </Badge>
+                  )}
                 </div>
                 {item.notes && (
                   <p className="text-[11px] text-[var(--text-secondary)]">{item.notes}</p>
                 )}
                 <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                  {renderedPrompt || "（此模板未包含文本 Prompt）"}
+                  {renderedPrompt || t("inspirations.apply.noPromptFallback")}
                 </div>
               </div>
             </div>
@@ -235,7 +254,9 @@ export function InspirationApplyDialog({
             {variables.length > 0 && (
               <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-[var(--text-primary)]">替换变量内容</span>
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {t("inspirations.apply.replaceVarsTitle")}
+                  </span>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -246,7 +267,7 @@ export function InspirationApplyDialog({
                     }}
                   >
                     <Eraser className="h-3 w-3" />
-                    恢复默认占位
+                    {t("inspirations.apply.resetPlaceholders")}
                   </Button>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -263,7 +284,10 @@ export function InspirationApplyDialog({
                         onChange={(e) =>
                           setValues((prev) => ({ ...prev, [v.key]: e.target.value }))
                         }
-                        placeholder={v.default_value || `输入${v.label}`}
+                        placeholder={
+                          v.default_value ||
+                          t("inspirations.apply.inputVarPlaceholder", { label: v.label })
+                        }
                         className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs"
                       />
                     </div>
@@ -275,7 +299,7 @@ export function InspirationApplyDialog({
             <div className="grid grid-cols-1 gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
-                  Prompt 写入位置
+                  {t("inspirations.apply.promptTargetLabel")}
                 </label>
                 <Select
                   value={promptTarget}
@@ -285,14 +309,18 @@ export function InspirationApplyDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="raw">待润色输入框（可继续 AI 润色）</SelectItem>
-                    <SelectItem value="refined">直接写入最终 Prompt（可直接生图）</SelectItem>
+                    <SelectItem value="raw">{t("inspirations.apply.promptTargetRaw")}</SelectItem>
+                    <SelectItem value="refined">
+                      {t("inspirations.apply.promptTargetRefined")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">写入方式</label>
+                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                  {t("inspirations.apply.writeModeLabel")}
+                </label>
                 <Select
                   value={promptMode}
                   onValueChange={(v) => {
@@ -305,8 +333,8 @@ export function InspirationApplyDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="replace">替换原有内容</SelectItem>
-                    <SelectItem value="append">追加到末尾</SelectItem>
+                    <SelectItem value="replace">{t("inspirations.apply.writeModeReplace")}</SelectItem>
+                    <SelectItem value="append">{t("inspirations.apply.writeModeAppend")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -315,10 +343,10 @@ export function InspirationApplyDialog({
                 <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 sm:col-span-2">
                   <div>
                     <div className="font-medium">
-                      清空创作台现有参考图（当前已有 {studioRefCount} 张）
+                      {t("inspirations.apply.clearRefsTitle", { count: studioRefCount })}
                     </div>
                     <div className="text-[10px] text-[var(--text-muted)]">
-                      开启后将先移除创作台之前保留的参考图，避免混入本次生成
+                      {t("inspirations.apply.clearRefsDesc")}
                     </div>
                   </div>
                   <Switch
@@ -332,9 +360,13 @@ export function InspirationApplyDialog({
                 <div className="space-y-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 sm:col-span-2">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="font-medium">附带模板参考图（{templateRefs.length} 张）</div>
+                      <div className="font-medium">
+                        {t("inspirations.apply.includeTemplateRefsTitle", {
+                          count: templateRefs.length,
+                        })}
+                      </div>
                       <div className="text-[10px] text-[var(--text-muted)]">
-                        将此模板中配置好的参考图一起发送到创作台
+                        {t("inspirations.apply.includeTemplateRefsDesc")}
                       </div>
                     </div>
                     <Switch
@@ -351,13 +383,13 @@ export function InspirationApplyDialog({
                         >
                           <img
                             src={vaultAssetUrl(refItem.thumb_path || refItem.image_path)}
-                            alt={refItem.label}
+                            alt={localizeDefaultRefLabel(refItem.label, locale)}
                             className="h-6 w-6 rounded object-cover"
                           />
                           <span className="max-w-24 truncate text-[10px] text-[var(--text-secondary)]">
-                            {refItem.label}
+                            {localizeDefaultRefLabel(refItem.label, locale)}
                           </span>
-                          <Badge>{REFERENCE_ROLE_LABELS[refItem.role] ?? refItem.role}</Badge>
+                          <Badge>{getReferenceRoleLabel(refItem.role, locale)}</Badge>
                         </div>
                       ))}
                     </div>
@@ -370,16 +402,20 @@ export function InspirationApplyDialog({
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="font-medium">
-                        复用示例图作为参考图
-                        {reusableSamples.length > 1 ? `（共 ${reusableSamples.length} 张可选）` : ""}
+                        {t("inspirations.apply.reuseSamplesTitle")}
+                        {reusableSamples.length > 1
+                          ? t("inspirations.apply.reuseSamplesMulti", {
+                              count: reusableSamples.length,
+                            })
+                          : ""}
                       </div>
                       <div className="text-[10px] text-[var(--text-muted)]">
-                        示例图默认仅作效果预览，开启后将作为参考图带入创作台
+                        {t("inspirations.apply.reuseSamplesDesc")}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       {reuseExampleAsRef && (
-                        <div className="w-28">
+                        <div className="w-32">
                           <Select
                             value={exampleRefRole}
                             onValueChange={(v) => setExampleRefRole(v as ReferenceRole)}
@@ -388,9 +424,9 @@ export function InspirationApplyDialog({
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {Object.entries(REFERENCE_ROLE_LABELS).map(([role, label]) => (
+                              {Object.keys(REFERENCE_ROLE_LABELS).map((role) => (
                                 <SelectItem key={role} value={role}>
-                                  {label}
+                                  {getReferenceRoleLabel(role, locale)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -422,11 +458,15 @@ export function InspirationApplyDialog({
                                 ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
                                 : "border-[var(--border-subtle)] opacity-60 hover:opacity-100"
                             }`}
-                            title={checked ? `取消复用示例图 #${idx + 1}` : `选择复用示例图 #${idx + 1}`}
+                            title={
+                              checked
+                                ? t("inspirations.apply.uncheckSample", { index: idx + 1 })
+                                : t("inspirations.apply.checkSample", { index: idx + 1 })
+                            }
                           >
                             <img
                               src={vaultAssetUrl(sample.thumb_path || sample.image_path)}
-                              alt={`示例图 ${idx + 1}`}
+                              alt={t("inspirations.editor.sampleAltN", { index: idx + 1 })}
                               className="h-full w-full object-cover"
                             />
                             {checked && (
@@ -452,8 +492,8 @@ export function InspirationApplyDialog({
                         className="ml-auto text-[11px] text-[var(--text-secondary)] underline hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         {reusableSamples.every((s) => selectedSamplePaths.includes(s.image_path))
-                          ? "仅选首张"
-                          : "全选示例图"}
+                          ? t("inspirations.apply.selectFirstOnly")
+                          : t("inspirations.apply.selectAllSamples")}
                       </button>
                     </div>
                   )}
@@ -463,9 +503,13 @@ export function InspirationApplyDialog({
               {item.aspect_ratio && item.aspect_ratio !== "auto" && (
                 <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 sm:col-span-2">
                   <div>
-                    <div className="font-medium">同步推荐画幅比例（{item.aspect_ratio}）</div>
+                    <div className="font-medium">
+                      {t("inspirations.apply.syncAspectRatioTitle", {
+                        ratio: item.aspect_ratio,
+                      })}
+                    </div>
                     <div className="text-[10px] text-[var(--text-muted)]">
-                      同步设置创作台的输出尺寸比例
+                      {t("inspirations.apply.syncAspectRatioDesc")}
                     </div>
                   </div>
                   <Switch checked={syncAspectRatio} onCheckedChange={setSyncAspectRatio} />
@@ -475,11 +519,11 @@ export function InspirationApplyDialog({
 
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="secondary" onClick={onClose}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleApply()}>
                 <Send className="h-3.5 w-3.5" />
-                发送到创作台
+                {t("inspirations.apply.sendToStudio")}
               </Button>
             </div>
           </div>

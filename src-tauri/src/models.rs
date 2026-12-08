@@ -118,6 +118,10 @@ fn default_ui_font_size() -> String {
     "standard".to_string()
 }
 
+fn default_ui_language() -> String {
+    "system".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     pub default_prompt_model_id: Option<String>,
@@ -131,6 +135,8 @@ pub struct AppSettings {
     pub default_concurrency: i64,
     #[serde(default = "default_ui_font_size")]
     pub ui_font_size: String, // "compact" | "standard" | "comfortable"
+    #[serde(default = "default_ui_language")]
+    pub ui_language: String, // "system" | "zh-CN" | "en"
 }
 
 impl Default for AppSettings {
@@ -144,6 +150,7 @@ impl Default for AppSettings {
             default_prompt_lang: default_prompt_lang(),
             default_concurrency: default_concurrency(),
             ui_font_size: default_ui_font_size(),
+            ui_language: default_ui_language(),
         }
     }
 }

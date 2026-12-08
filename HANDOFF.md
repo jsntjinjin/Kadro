@@ -1,7 +1,7 @@
 # HANDOFF.md
 
 > 本文档记录 **Kadro**（原名 ImageStudio）当前迭代的真实状态与交接快照；项目长期规范与目录地图请见 [AGENTS.md](./AGENTS.md)。
-> 最后更新：2026-12-01
+> 最后更新：2026-12-03
 
 ---
 
@@ -9,12 +9,12 @@
 
 - **项目名称 / 标识**：`Kadro`（`package.json`: `kadro`，`Cargo.toml`: `kadro` / `kadro_lib`，`tauri.conf.json`: `identifier = com.kadro.app`）
 - **项目版本**：`0.1.0`（`package.json` / `src-tauri/Cargo.toml` / `src-tauri/tauri.conf.json`）
-- **版本控制状态**：已初始化本地 Git 仓库（`main` 分支，尚未配置远端仓库）。
-- **验证状态（2026-12-01 实测全部通过）**：
+- **版本控制状态**：已接入 GitHub 仓库（`https://github.com/jsntjinjin/Kadro.git`，`main` 分支）。
+- **验证状态（2026-12-03 实测全部通过）**：
   - `pnpm typecheck`：0 errors
-  - `pnpm test`：1 test file，**30 / 30 passed**（`src/lib/__tests__/utils.test.ts`）
+  - `pnpm test`：1 test file，**35 / 35 passed**（`src/lib/__tests__/utils.test.ts`）
   - `pnpm build`：通过
-  - `cargo test --manifest-path src-tauri/Cargo.toml`：**35 / 35 passed**
+  - `cargo test --manifest-path src-tauri/Cargo.toml`：**38 / 38 passed**
 
 ---
 
@@ -23,7 +23,7 @@
 1. **渠道与模型配置（`settings`）**
    - OpenAI / OneAPI / OpenRouter / SiliconFlow / 自定义 OpenAI 兼容渠道预设；连通性测试、`/v1/models` 拉取、Prompt 模型与生图模型解耦绑定。
    - API Key 本地加密存储（`.vault.key` + `.secrets.enc`，Unix `0600` 权限）。
-   - 主题切换（暗/亮）、UI 字号档位（`compact` / `standard` / `comfortable`）、默认 Prompt 语言、默认并发数、SFW 过滤开关。
+   - 主题切换（暗/亮）、UI 字号档位（`compact` / `standard` / `comfortable`）、默认 Prompt 语言、**中/英双语界面切换**（`ui_language`: `system` / `zh-CN` / `en`，含左侧边栏快捷切换与设置页选择器，并与生图 Prompt 输出语言 `default_prompt_lang` 独立解耦；支持原生 macOS 菜单与桌面托盘菜单实时切换、后端错误与任务标签本地化、以及英文版外挂素材包规范 `docs/EXTERNAL_PACK_SPEC.en.md`）、默认并发数、SFW 过滤开关。
    - **自定义数据目录迁移**：支持切换自定义目录、回退默认目录、无损复制 `kadro.db` / 密钥 / `vault/` / `pack-thumbs/`、自动备份目标旧库（`backups/pre-migrate-*`），以及目录失效时保留配置并自动回退默认目录。
 2. **创作台（`studio`）**
    - 流式 Prompt 润色（6 套内置可编辑模板）+ 侧边多轮对话微调 + 版本快照回退。

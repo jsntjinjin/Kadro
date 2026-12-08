@@ -13,9 +13,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
-use db::Database;
+use db::{repo_providers, Database};
+use error::AppResult;
 use models::{QuitConfirmPromptEvent, StorageLocationInfo};
 use services::job_manager::JobManager;
 use storage::location::{resolve_startup_location, DB_FILENAME};
@@ -70,6 +71,50 @@ pub struct AppState {
     pub jobs: JobManager,
     pub exiting: AtomicBool,
     pub quit_guard: Mutex<QuitGuard>,
+    pub ui_locale: RwLock<String>,
+}
+
+pub fn normalize_locale(locale: &str) -> String {
+    let trimmed = locale.trim();
+    if trimmed.eq_ignore_ascii_case("en") || trimmed.to_ascii_lowercase().starts_with("en-") {
+        "en".to_string()
+    } else {
+        "zh-CN".to_string()
+    }
+}
+
+pub fn resolve_startup_locale_with_env(ui_language: &str, env_lang: Option<&str>) -> String {
+    match ui_language.trim() {
+        "en" => "en".to_string(),
+        "zh-CN" | "zh" => "zh-CN".to_string(),
+        _ => {
+            if let Some(raw) = env_lang {
+                let lower = raw.trim().to_ascii_lowercase();
+                if !lower.is_empty() {
+                    if lower.starts_with("zh") {
+                        return "zh-CN".to_string();
+                    }
+                    if lower != "c" && !lower.starts_with("c.") && lower != "posix" {
+                        return "en".to_string();
+                    }
+                }
+            }
+            "zh-CN".to_string()
+        }
+    }
+}
+
+pub fn resolve_startup_locale(ui_language: &str) -> String {
+    let env_lang = std::env::var("LC_ALL")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| {
+            std::env::var("LC_MESSAGES")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+        })
+        .or_else(|| std::env::var("LANG").ok().filter(|v| !v.trim().is_empty()));
+    resolve_startup_locale_with_env(ui_language, env_lang.as_deref())
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -120,49 +165,132 @@ fn confirm_quit_app(app: AppHandle) {
     graceful_exit(&app);
 }
 
+#[tauri::command]
+fn sync_ui_locale(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    locale: String,
+) -> AppResult<()> {
+    let normalized = normalize_locale(&locale);
+    if let Ok(mut guard) = state.ui_locale.write() {
+        *guard = normalized.clone();
+    }
+    let _ = apply_desktop_locale(&app, &normalized);
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
-fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
+fn setup_macos_menu(app: &AppHandle, is_en: bool) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 
-    let quit_item = MenuItemBuilder::with_id("app-quit", "退出 Kadro")
+    let (
+        quit_label,
+        about_label,
+        services_label,
+        hide_label,
+        hide_others_label,
+        show_all_label,
+        file_title,
+        close_window_label,
+        edit_title,
+        undo_label,
+        redo_label,
+        cut_label,
+        copy_label,
+        paste_label,
+        select_all_label,
+        view_title,
+        fullscreen_label,
+        window_title,
+        minimize_label,
+        maximize_label,
+    ) = if is_en {
+        (
+            "Quit Kadro",
+            "About Kadro",
+            "Services",
+            "Hide Kadro",
+            "Hide Others",
+            "Show All",
+            "File",
+            "Close Window",
+            "Edit",
+            "Undo",
+            "Redo",
+            "Cut",
+            "Copy",
+            "Paste",
+            "Select All",
+            "View",
+            "Toggle Full Screen",
+            "Window",
+            "Minimize",
+            "Zoom",
+        )
+    } else {
+        (
+            "退出 Kadro",
+            "关于 Kadro",
+            "服务",
+            "隐藏 Kadro",
+            "隐藏其他",
+            "全部显示",
+            "文件",
+            "关闭窗口",
+            "编辑",
+            "撤销",
+            "重做",
+            "剪切",
+            "拷贝",
+            "粘贴",
+            "全选",
+            "视图",
+            "进入全屏幕",
+            "窗口",
+            "最小化",
+            "缩放",
+        )
+    };
+
+    let quit_item = MenuItemBuilder::with_id("app-quit", quit_label)
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
 
     let app_submenu = SubmenuBuilder::new(app, "Kadro")
-        .item(&PredefinedMenuItem::about(app, Some("关于 Kadro"), None)?)
+        .item(&PredefinedMenuItem::about(app, Some(about_label), None)?)
         .separator()
-        .item(&PredefinedMenuItem::services(app, Some("服务"))?)
+        .item(&PredefinedMenuItem::services(app, Some(services_label))?)
         .separator()
-        .item(&PredefinedMenuItem::hide(app, Some("隐藏 Kadro"))?)
-        .item(&PredefinedMenuItem::hide_others(app, Some("隐藏其他"))?)
-        .item(&PredefinedMenuItem::show_all(app, Some("全部显示"))?)
+        .item(&PredefinedMenuItem::hide(app, Some(hide_label))?)
+        .item(&PredefinedMenuItem::hide_others(app, Some(hide_others_label))?)
+        .item(&PredefinedMenuItem::show_all(app, Some(show_all_label))?)
         .separator()
         .item(&quit_item)
         .build()?;
 
-    let file_submenu = SubmenuBuilder::new(app, "文件")
-        .item(&PredefinedMenuItem::close_window(app, Some("关闭窗口"))?)
+    let file_submenu = SubmenuBuilder::new(app, file_title)
+        .item(&PredefinedMenuItem::close_window(app, Some(close_window_label))?)
         .build()?;
 
-    let edit_submenu = SubmenuBuilder::new(app, "编辑")
-        .item(&PredefinedMenuItem::undo(app, Some("撤销"))?)
-        .item(&PredefinedMenuItem::redo(app, Some("重做"))?)
+    let edit_submenu = SubmenuBuilder::new(app, edit_title)
+        .item(&PredefinedMenuItem::undo(app, Some(undo_label))?)
+        .item(&PredefinedMenuItem::redo(app, Some(redo_label))?)
         .separator()
-        .item(&PredefinedMenuItem::cut(app, Some("剪切"))?)
-        .item(&PredefinedMenuItem::copy(app, Some("拷贝"))?)
-        .item(&PredefinedMenuItem::paste(app, Some("粘贴"))?)
-        .item(&PredefinedMenuItem::select_all(app, Some("全选"))?)
+        .item(&PredefinedMenuItem::cut(app, Some(cut_label))?)
+        .item(&PredefinedMenuItem::copy(app, Some(copy_label))?)
+        .item(&PredefinedMenuItem::paste(app, Some(paste_label))?)
+        .item(&PredefinedMenuItem::select_all(app, Some(select_all_label))?)
         .build()?;
 
-    let view_submenu = SubmenuBuilder::new(app, "视图")
-        .item(&PredefinedMenuItem::fullscreen(app, Some("进入全屏幕"))?)
+    let view_submenu = SubmenuBuilder::new(app, view_title)
+        .item(&PredefinedMenuItem::fullscreen(app, Some(fullscreen_label))?)
         .build()?;
 
-    let window_submenu = SubmenuBuilder::new(app, "窗口")
-        .item(&PredefinedMenuItem::minimize(app, Some("最小化"))?)
-        .item(&PredefinedMenuItem::maximize(app, Some("缩放"))?)
+    let window_submenu = SubmenuBuilder::new(app, window_title)
+        .item(&PredefinedMenuItem::minimize(app, Some(minimize_label))?)
+        .item(&PredefinedMenuItem::maximize(app, Some(maximize_label))?)
         .separator()
-        .item(&PredefinedMenuItem::close_window(app, Some("关闭窗口"))?)
+        .item(&PredefinedMenuItem::close_window(app, Some(close_window_label))?)
         .build()?;
 
     let menu = MenuBuilder::new(app)
@@ -180,17 +308,28 @@ fn setup_macos_menu(app: &tauri::App) -> tauri::Result<()> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn setup_desktop_tray(app: &tauri::App) -> tauri::Result<()> {
+fn build_tray_menu(app: &AppHandle, is_en: bool) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder};
-    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    let show_item = MenuItemBuilder::with_id("tray-show", "打开 Kadro").build(app)?;
-    let quit_item = MenuItemBuilder::with_id("tray-quit", "退出 Kadro").build(app)?;
-    let tray_menu = MenuBuilder::new(app)
+    let (show_label, quit_label) = if is_en {
+        ("Open Kadro", "Quit Kadro")
+    } else {
+        ("打开 Kadro", "退出 Kadro")
+    };
+    let show_item = MenuItemBuilder::with_id("tray-show", show_label).build(app)?;
+    let quit_item = MenuItemBuilder::with_id("tray-quit", quit_label).build(app)?;
+    MenuBuilder::new(app)
         .item(&show_item)
         .separator()
         .item(&quit_item)
-        .build()?;
+        .build()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn setup_desktop_tray(app: &AppHandle, is_en: bool) -> tauri::Result<()> {
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+
+    let tray_menu = build_tray_menu(app, is_en)?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .tooltip("Kadro")
@@ -224,6 +363,22 @@ fn setup_desktop_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn apply_desktop_locale(app: &AppHandle, locale: &str) -> tauri::Result<()> {
+    let is_en = locale.eq_ignore_ascii_case("en");
+    #[cfg(target_os = "macos")]
+    {
+        setup_macos_menu(app, is_en)?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let Some(tray) = app.tray_by_id("main-tray") {
+            let menu = build_tray_menu(app, is_en)?;
+            tray.set_menu(Some(menu))?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -244,6 +399,10 @@ pub fn run() {
 
             let db = Arc::new(Database::open(&active_dir.join(DB_FILENAME))?);
             let _ = db.recover_interrupted_jobs();
+            let startup_locale = repo_providers::get_settings(&db)
+                .map(|s| resolve_startup_locale(&s.ui_language))
+                .unwrap_or_else(|_| resolve_startup_locale("system"));
+            let is_en = startup_locale.eq_ignore_ascii_case("en");
             let vault = Arc::new(FileVault::new(active_dir.clone())?);
             let secrets = Arc::new(SecretStore::new(active_dir));
             let jobs = JobManager::new();
@@ -259,13 +418,14 @@ pub fn run() {
                 quit_guard: Mutex::new(QuitGuard::new(Duration::from_millis(
                     QUIT_CONFIRM_WINDOW_MS,
                 ))),
+                ui_locale: RwLock::new(startup_locale),
             });
 
             #[cfg(target_os = "macos")]
-            setup_macos_menu(app)?;
+            setup_macos_menu(app.handle(), is_en)?;
 
             #[cfg(not(target_os = "macos"))]
-            setup_desktop_tray(app)?;
+            setup_desktop_tray(app.handle(), is_en)?;
 
             Ok(())
         })
@@ -292,6 +452,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // App lifecycle
             confirm_quit_app,
+            sync_ui_locale,
             // Providers, Models, Settings, Templates
             commands::providers::list_providers,
             commands::providers::save_provider,

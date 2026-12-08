@@ -15,6 +15,15 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import {
+  getReferenceRoleLabel,
+  localizeDefaultRefLabel,
+  localizeRecipeBlockLabel,
+  localizeSeriesTypePreset,
+  localizeSocialSizeOption,
+} from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import {
   BUILTIN_COLOR_BLOCKS,
   BUILTIN_STYLE_BLOCKS,
@@ -24,8 +33,7 @@ import {
   SOCIAL_SIZE_OPTIONS,
   syncRecipeSocialSize,
 } from "@/lib/presets";
-import { packThumbUrl, vaultAssetUrl } from "@/lib/tauri-api";
-import { api } from "@/lib/tauri-api";
+import { api, packThumbUrl, vaultAssetUrl } from "@/lib/tauri-api";
 import { parseJsonSafe, useSeriesStore } from "@/stores/seriesStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
@@ -66,6 +74,7 @@ function globalRefUrl(slot: ReferenceImageSlot): string {
 }
 
 export function SeriesView() {
+  const { locale, t } = useI18n();
   const { models, recipeBlocks: presetBlocks, initialized, pushToast } = useSettingsStore();
   const promptModels = models.filter((m) => m.role === "prompt_llm");
   const imageModels = models.filter((m) => m.role === "image_gen");
@@ -73,14 +82,30 @@ export function SeriesView() {
     initialized || presetBlocks.length > 0
       ? presetBlocks
           .filter((b) => b.block_type === "style")
-          .map((b) => ({ id: b.id, label: b.label, prompt: b.prompt }))
-      : BUILTIN_STYLE_BLOCKS;
+          .map((b) => ({
+            id: b.id,
+            label: b.label,
+            displayLabel: localizeRecipeBlockLabel(b.id, b.label, locale),
+            prompt: b.prompt,
+          }))
+      : BUILTIN_STYLE_BLOCKS.map((b) => ({
+          ...b,
+          displayLabel: localizeRecipeBlockLabel(b.id, b.label, locale),
+        }));
   const colorOptions =
     initialized || presetBlocks.length > 0
       ? presetBlocks
           .filter((b) => b.block_type === "color")
-          .map((b) => ({ id: b.id, label: b.label, prompt: b.prompt }))
-      : BUILTIN_COLOR_BLOCKS;
+          .map((b) => ({
+            id: b.id,
+            label: b.label,
+            displayLabel: localizeRecipeBlockLabel(b.id, b.label, locale),
+            prompt: b.prompt,
+          }))
+      : BUILTIN_COLOR_BLOCKS.map((b) => ({
+          ...b,
+          displayLabel: localizeRecipeBlockLabel(b.id, b.label, locale),
+        }));
 
   const {
     seriesList,
@@ -165,6 +190,15 @@ export function SeriesView() {
       })
     : null;
 
+  const formatProjectStatus = (status: string): string => {
+    if (status === "draft") return t("series.status.draft");
+    if (status === "running") return t("series.status.running");
+    if (status === "completed") return t("series.status.completed");
+    if (status === "cancelled") return t("series.status.cancelled");
+    if (status === "failed") return t("series.status.failed");
+    return status;
+  };
+
   const handleUploadGlobalRef = async () => {
     try {
       const selected = await open({
@@ -176,7 +210,7 @@ export function SeriesView() {
         await addGlobalRef(slot);
       }
     } catch (err) {
-      pushToast("error", `导入全局参考图失败: ${String(err)}`);
+      pushToast("error", t("series.toast.importGlobalRefFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -192,7 +226,7 @@ export function SeriesView() {
       const summary = await api.getSeriesDeleteSummary(seriesId);
       setPendingSeriesDelete(summary);
     } catch (err) {
-      pushToast("error", `获取套图信息失败: ${String(err)}`);
+      pushToast("error", t("series.toast.getSeriesSummaryFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -201,7 +235,7 @@ export function SeriesView() {
       const summary = await api.getSeriesPageDeleteSummary(targetPage.id);
       setPendingPageDelete(summary);
     } catch (err) {
-      pushToast("error", `获取分镜信息失败: ${String(err)}`);
+      pushToast("error", t("series.toast.getPageSummaryFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -211,19 +245,19 @@ export function SeriesView() {
       <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] p-3.5">
           <div>
-            <h2 className="text-sm font-semibold">套图项目</h2>
-            <p className="text-[11px] text-[var(--text-muted)]">风格锁定的批量套图</p>
+            <h2 className="text-sm font-semibold">{t("series.sidebar.title")}</h2>
+            <p className="text-[11px] text-[var(--text-muted)]">{t("series.sidebar.subtitle")}</p>
           </div>
           <Button size="sm" variant="primary" onClick={() => void createNewSeries()}>
             <Plus className="h-3.5 w-3.5" />
-            新建
+            {t("series.sidebar.new")}
           </Button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden p-2.5">
           {seriesList.length === 0 ? (
             <p className="px-2 py-6 text-center text-xs text-[var(--text-muted)]">
-              点击上方「新建」开始规划一套连贯作品
+              {t("series.sidebar.empty")}
             </p>
           ) : (
             seriesList.map((item) => {
@@ -241,13 +275,13 @@ export function SeriesView() {
                   <div className="min-w-0">
                     <div className="truncate">{item.title}</div>
                     <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
-                      <span>{item.target_count} 页</span>
-                      <span>· {item.status}</span>
+                      <span>{t("series.sidebar.pageCount", { count: item.target_count })}</span>
+                      <span>· {formatProjectStatus(item.status)}</span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    title="删除套图"
+                    title={t("series.sidebar.deleteTip")}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleRequestDeleteSeries(item.id);
@@ -267,17 +301,17 @@ export function SeriesView() {
       {!project || !recipeBlocks || !params ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
           <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-            输入一句主题（如「雨天街拍姿势指南，复古手绘风，做 6 张」），AI 将自动规划封面、分步与总结页，锁定画风圣经与主角参考图，一键并发生成整套作品。
+            {t("series.empty.desc")}
           </p>
           <Button variant="primary" onClick={() => void createNewSeries()}>
             <Plus className="h-4 w-4" />
-            新建套图项目
+            {t("series.empty.cta")}
           </Button>
         </div>
       ) : (
         <div className="min-w-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-4">
           {/* Top Planner Card */}
-          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+          <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <input
                 value={titleDraft}
@@ -287,7 +321,7 @@ export function SeriesView() {
                     void saveProjectPatch({ title: titleDraft });
                   }
                 }}
-                placeholder="套图名称"
+                placeholder={t("series.planner.titlePlaceholder")}
                 className="h-8 w-64 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-sm font-semibold"
               />
 
@@ -300,10 +334,12 @@ export function SeriesView() {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="规划模型 (LLM)" />
+                      <SelectValue placeholder={t("series.planner.promptModelPlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none">选择规划模型</SelectItem>
+                      <SelectItem value="__none">
+                        {t("series.planner.selectPromptModel")}
+                      </SelectItem>
                       {promptModels.map((m) => (
                         <SelectItem key={m.id} value={m.id}>
                           {m.display_name}
@@ -321,10 +357,12 @@ export function SeriesView() {
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="生图模型" />
+                      <SelectValue placeholder={t("series.planner.imageModelPlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none">选择生图模型</SelectItem>
+                      <SelectItem value="__none">
+                        {t("series.planner.selectImageModel")}
+                      </SelectItem>
                       {imageModels.map((m) => (
                         <SelectItem key={m.id} value={m.id}>
                           {m.display_name}
@@ -339,7 +377,7 @@ export function SeriesView() {
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
               <div className="flex flex-col lg:col-span-4">
                 <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
-                  一句话套图主题 / 创作要求
+                  {t("series.planner.topicLabel")}
                 </label>
                 <textarea
                   rows={3}
@@ -350,7 +388,7 @@ export function SeriesView() {
                       void saveProjectPatch({ topic: topicDraft });
                     }
                   }}
-                  placeholder="例如：雨天街拍姿势指南，穿米色风衣的女生，暖色胶片手绘风，做 6 张小红书图文..."
+                  placeholder={t("series.planner.topicPlaceholder")}
                   className="w-full flex-1 resize-none rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 text-xs leading-relaxed"
                 />
               </div>
@@ -358,7 +396,9 @@ export function SeriesView() {
               <div className="flex flex-col gap-2.5 xl:flex-row xl:items-end lg:col-span-8">
                 <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">套图类型</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.planner.typeLabel")}
+                    </label>
                     <Select
                       value={project.series_type}
                       onValueChange={(v) => {
@@ -378,17 +418,22 @@ export function SeriesView() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {SERIES_TYPE_PRESETS.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.label}
-                          </SelectItem>
-                        ))}
+                        {SERIES_TYPE_PRESETS.map((rawPreset) => {
+                          const p = localizeSeriesTypePreset(rawPreset, locale);
+                          return (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.label}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">页数</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.planner.countLabel")}
+                    </label>
                     <Select
                       value={String(project.target_count)}
                       onValueChange={(v) => void saveProjectPatch({ target_count: Number(v) })}
@@ -399,7 +444,7 @@ export function SeriesView() {
                       <SelectContent>
                         {[2, 3, 4, 5, 6, 8, 9, 12].map((num) => (
                           <SelectItem key={num} value={String(num)}>
-                            {num} 页
+                            {t("series.planner.countUnit", { num })}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -407,7 +452,9 @@ export function SeriesView() {
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">Prompt 语言</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.planner.langLabel")}
+                    </label>
                     <Select
                       value={project.target_lang || "zh"}
                       onValueChange={(v) => void saveProjectPatch({ target_lang: v })}
@@ -416,15 +463,19 @@ export function SeriesView() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="zh">输出中文</SelectItem>
-                        <SelectItem value="bilingual">中英混合</SelectItem>
-                        <SelectItem value="en">输出英文</SelectItem>
+                        <SelectItem value="zh">{t("settings.defaults.promptLangZh")}</SelectItem>
+                        <SelectItem value="bilingual">
+                          {t("settings.defaults.promptLangBilingual")}
+                        </SelectItem>
+                        <SelectItem value="en">{t("settings.defaults.promptLangEn")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">全局画风</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.planner.globalStyle")}
+                    </label>
                     <Select
                       value={recipeBlocks.style_id ?? "__none"}
                       onValueChange={(v) => {
@@ -441,13 +492,13 @@ export function SeriesView() {
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="不指定" />
+                        <SelectValue placeholder={t("series.planner.unspecified")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none">不指定</SelectItem>
+                        <SelectItem value="__none">{t("series.planner.unspecified")}</SelectItem>
                         {styleOptions.map((b) => (
                           <SelectItem key={b.id} value={b.id}>
-                            {b.label}
+                            {b.displayLabel}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -455,7 +506,9 @@ export function SeriesView() {
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">全局配色</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.planner.globalColor")}
+                    </label>
                     <Select
                       value={recipeBlocks.color_id ?? "__none"}
                       onValueChange={(v) => {
@@ -472,13 +525,13 @@ export function SeriesView() {
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="不指定" />
+                        <SelectValue placeholder={t("series.planner.unspecified")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none">不指定</SelectItem>
+                        <SelectItem value="__none">{t("series.planner.unspecified")}</SelectItem>
                         {colorOptions.map((b) => (
                           <SelectItem key={b.id} value={b.id}>
-                            {b.label}
+                            {b.displayLabel}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -486,7 +539,9 @@ export function SeriesView() {
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">画面比例</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.planner.aspectRatio")}
+                    </label>
                     <Select
                       value={normalizeAspectRatioSize(params.size, "3:4")}
                       onValueChange={(v) => {
@@ -503,11 +558,14 @@ export function SeriesView() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {SOCIAL_SIZE_OPTIONS.map((o) => (
-                          <SelectItem key={o.id} value={o.sizeValue}>
-                            {o.label}
-                          </SelectItem>
-                        ))}
+                        {SOCIAL_SIZE_OPTIONS.map((rawOpt) => {
+                          const o = localizeSocialSizeOption(rawOpt, locale);
+                          return (
+                            <SelectItem key={o.id} value={o.sizeValue}>
+                              {o.label}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   </div>
@@ -530,7 +588,7 @@ export function SeriesView() {
                   ) : (
                     <Sparkles className="h-4 w-4" />
                   )}
-                  {planning ? "规划中..." : "AI 规划"}
+                  {planning ? t("series.planner.planning") : t("series.planner.aiPlan")}
                 </Button>
               </div>
             </div>
@@ -549,21 +607,33 @@ export function SeriesView() {
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5" />
                 )}
-                全局一致性与出图设置（画风圣经 + 全局主角参考图 + 分辨率 / 并发）
+                {t("series.consistency.title")}
               </span>
               <div className="flex items-center gap-2">
-                {recipeBlocks.style_label && <Badge>{recipeBlocks.style_label}</Badge>}
+                {recipeBlocks.style_label && (
+                  <Badge>
+                    {localizeRecipeBlockLabel(
+                      recipeBlocks.style_id,
+                      recipeBlocks.style_label,
+                      locale,
+                    )}
+                  </Badge>
+                )}
                 {params.resolution && <Badge>{params.resolution}</Badge>}
-                {globalRefs.length > 0 && <Badge>全局参考 {globalRefs.length} 张</Badge>}
+                {globalRefs.length > 0 && (
+                  <Badge>
+                    {t("series.consistency.globalRefCount", { count: globalRefs.length })}
+                  </Badge>
+                )}
               </div>
             </button>
 
             {consistencyOpen && (
               <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] p-4 text-xs lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_164px]">
-                {/* Left: 全局画风圣经 */}
+                {/* Left: Global Style Bible */}
                 <div className="flex flex-col">
                   <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
-                    全局画风圣经 (Style Bible — 自动注入每页 Prompt)
+                    {t("series.consistency.styleBibleLabel")}
                   </label>
                   <textarea
                     rows={5}
@@ -574,16 +644,16 @@ export function SeriesView() {
                         void saveProjectPatch({ style_bible: bibleDraft });
                       }
                     }}
-                    placeholder="AI 规划后自动生成，也可手动补充统一的主角外貌、服装、画风、配色与光线描述..."
+                    placeholder={t("series.consistency.styleBiblePlaceholder")}
                     className="min-h-[128px] w-full flex-1 resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
                   />
                 </div>
 
-                {/* Middle: 全局锁定参考图 */}
+                {/* Middle: Global Locked Refs */}
                 <div className="flex flex-col">
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      全局锁定参考图（每页自动携带）
+                      {t("series.consistency.globalRefsLabel")}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Switch
@@ -592,14 +662,16 @@ export function SeriesView() {
                           void saveProjectPatch({ identity_guard_enabled: v })
                         }
                       />
-                      <span className="text-[11px] text-[var(--text-muted)]">主体守卫</span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        {t("series.consistency.identityGuard")}
+                      </span>
                     </div>
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
                     {globalRefs.length === 0 ? (
                       <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                        可在此添加主角人物或风格参考图，整套生成时每页自动引用并保持一致。
+                        {t("series.consistency.globalRefsEmpty")}
                       </p>
                     ) : (
                       <div className="flex flex-wrap gap-2">
@@ -615,7 +687,7 @@ export function SeriesView() {
                             />
                             <div className="space-y-1">
                               <div className="max-w-28 truncate text-[11px] font-medium">
-                                {slot.label}
+                                {localizeDefaultRefLabel(slot.label, locale)}
                               </div>
                               <Select
                                 value={slot.role}
@@ -630,7 +702,7 @@ export function SeriesView() {
                                   {(Object.keys(REFERENCE_ROLE_LABELS) as ReferenceRole[]).map(
                                     (r) => (
                                       <SelectItem key={r} value={r}>
-                                        {REFERENCE_ROLE_LABELS[r]}
+                                        {getReferenceRoleLabel(r, locale)}
                                       </SelectItem>
                                     ),
                                   )}
@@ -656,7 +728,7 @@ export function SeriesView() {
                         onClick={() => setPackPickerTarget({ type: "global" })}
                       >
                         <FolderPlus className="h-3.5 w-3.5" />
-                        从素材包添加
+                        {t("series.consistency.pickPack")}
                       </Button>
                       <Button
                         size="sm"
@@ -664,16 +736,18 @@ export function SeriesView() {
                         onClick={() => void handleUploadGlobalRef()}
                       >
                         <Upload className="h-3.5 w-3.5" />
-                        上传主角/风格图
+                        {t("series.consistency.uploadGlobalRef")}
                       </Button>
                     </div>
                   </div>
                 </div>
 
-                {/* Right: 分辨率 & 并发度 */}
+                {/* Right: Resolution & Concurrency */}
                 <div className="flex flex-col gap-2.5">
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">分辨率</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.consistency.resolution")}
+                    </label>
                     <Select
                       value={params.resolution ?? "auto"}
                       onValueChange={(v) => {
@@ -694,7 +768,9 @@ export function SeriesView() {
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">并发度</label>
+                    <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+                      {t("series.consistency.concurrency")}
+                    </label>
                     <Select
                       value={String(project.concurrency)}
                       onValueChange={(v) => void saveProjectPatch({ concurrency: Number(v) })}
@@ -703,10 +779,10 @@ export function SeriesView() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="1">1 路串行</SelectItem>
-                        <SelectItem value="2">2 路并发</SelectItem>
-                        <SelectItem value="3">3 路并发</SelectItem>
-                        <SelectItem value="4">4 路并发</SelectItem>
+                        <SelectItem value="1">{t("settings.defaults.concurrencySerial")}</SelectItem>
+                        <SelectItem value="2">{t("settings.defaults.concurrencyN", { n: 2 })}</SelectItem>
+                        <SelectItem value="3">{t("settings.defaults.concurrencyN", { n: 3 })}</SelectItem>
+                        <SelectItem value="4">{t("settings.defaults.concurrencyN", { n: 4 })}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -719,15 +795,20 @@ export function SeriesView() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-medium">
-                分镜页面 ({pages.length} 页 · 已完成 {succeededCount} 页)
+                {t("series.toolbar.pagesSummary", {
+                  total: pages.length,
+                  done: succeededCount,
+                })}
               </span>
-              {activeBatchJobId && <Badge variant="warning">批量生成进行中...</Badge>}
+              {activeBatchJobId && (
+                <Badge variant="warning">{t("series.toolbar.batchRunning")}</Badge>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="secondary" onClick={() => void addBlankPage()}>
                 <Plus className="h-3.5 w-3.5" />
-                新增一页
+                {t("series.toolbar.addPage")}
               </Button>
               <Button
                 size="sm"
@@ -736,12 +817,12 @@ export function SeriesView() {
                 onClick={() => void handleExportFolder()}
               >
                 <Download className="h-3.5 w-3.5" />
-                批量导出
+                {t("series.toolbar.batchExport")}
               </Button>
               {activeBatchJobId ? (
                 <Button size="sm" variant="danger" onClick={() => void cancelBatch()}>
                   <Square className="h-3 w-3 fill-current" />
-                  停止批量
+                  {t("series.toolbar.stopBatch")}
                 </Button>
               ) : (
                 <>
@@ -752,7 +833,7 @@ export function SeriesView() {
                     onClick={() => void startBatch(true)}
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    全部重跑
+                    {t("series.toolbar.rerunAll")}
                   </Button>
                   <Button
                     size="sm"
@@ -761,7 +842,7 @@ export function SeriesView() {
                     onClick={() => void startBatch(false)}
                   >
                     <Play className="h-3.5 w-3.5" />
-                    批量生成未完成页
+                    {t("series.toolbar.runRemaining")}
                   </Button>
                 </>
               )}
@@ -771,7 +852,7 @@ export function SeriesView() {
           {/* Pages Masonry Grid */}
           {pages.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-subtle)] py-16 text-center text-xs text-[var(--text-muted)]">
-              尚未规划页面。请在上方输入主题后点击「AI 规划」，或点击「新增一页」手动编排。
+              {t("series.toolbar.emptyPages")}
             </div>
           ) : (
             <MasonryGrid
@@ -792,8 +873,11 @@ export function SeriesView() {
                     setPendingHistoryDelete({
                       assetId: asset.asset_id,
                       thumbPath: asset.thumb_path || asset.file_path,
-                      title: `删除 #${targetPage.page_index + 1} ${targetPage.title} 的历史版本`,
-                      subtitle: "确认后将删除这张历史出图；如果它是当前采用版本，页面会自动回退到最近一张历史版本，没有其余版本时回到待生成状态。",
+                      title: t("series.historyDelete.title", {
+                        index: targetPage.page_index + 1,
+                        title: targetPage.title,
+                      }),
+                      subtitle: t("series.historyDelete.subtitle"),
                     })
                   }
                 />
@@ -862,7 +946,11 @@ export function SeriesView() {
       >
         <DialogContent className="max-w-4xl bg-[var(--bg-canvas)] p-2">
           {lightboxUrl && (
-            <img src={lightboxUrl} alt="套图大图预览" className="max-h-[80vh] w-full object-contain" />
+            <img
+              src={lightboxUrl}
+              alt={t("series.lightboxAlt")}
+              className="max-h-[80vh] w-full object-contain"
+            />
           )}
         </DialogContent>
       </Dialog>

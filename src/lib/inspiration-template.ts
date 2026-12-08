@@ -78,7 +78,10 @@ export function parseVariablesJson(raw: string): TemplateVariable[] {
 
 const VALID_REF_ROLES: ReferenceRole[] = ["subject", "pose", "clothes", "style", "general"];
 
-export function parseInspirationRefsJson(raw: string): InspirationRefItem[] {
+export function parseInspirationRefsJson(
+  raw: string,
+  defaultLabel = "参考图",
+): InspirationRefItem[] {
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -95,7 +98,7 @@ export function parseInspirationRefsJson(raw: string): InspirationRefItem[] {
           image_path,
           thumb_path: String(obj.thumb_path ?? "").trim() || image_path,
           role,
-          label: String(obj.label ?? "").trim() || "参考图",
+          label: String(obj.label ?? "").trim() || defaultLabel,
         };
       })
       .filter((v): v is InspirationRefItem => v !== null);

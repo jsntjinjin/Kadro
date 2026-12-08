@@ -14,6 +14,9 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { localizeDefaultRefLabel, localizeInspirationCategory } from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import {
   parseInspirationRefsJson,
   parseInspirationSamplesJson,
@@ -41,6 +44,7 @@ import { InspirationApplyDialog } from "./InspirationApplyDialog";
 import { InspirationEditorDialog } from "./InspirationEditorDialog";
 
 export function InspirationsView() {
+  const { locale, t } = useI18n();
   const { setActiveTab, pushToast } = useSettingsStore();
   const { applyInspirationToStudio } = useStudioStore();
   const {
@@ -94,7 +98,7 @@ export function InspirationsView() {
     const vars = parseVariablesJson(item.variables_json);
     const tpl = item.template_prompt.trim() || item.original_prompt.trim();
     if (!tpl) {
-      pushToast("error", "该模板未包含文本 Prompt");
+      pushToast("error", t("inspirations.toast.noPromptText"));
       return;
     }
     const rendered = renderTemplatePrompt(tpl, {}, vars);
@@ -107,25 +111,25 @@ export function InspirationsView() {
     });
     void markUsed(item.id);
     setActiveTab("studio");
-    pushToast("success", `已套用 Prompt「${item.title}」到创作台`);
+    pushToast("success", t("inspirations.toast.appliedPrompt", { title: item.title }));
   };
 
   const handleQuickRefOnly = (
     item: InspirationTemplate,
     activeSample?: InspirationSampleImage | null,
   ) => {
-    const refs = parseInspirationRefsJson(item.reference_images_json);
+    const refs = parseInspirationRefsJson(item.reference_images_json, t("common.referenceImage"));
     if (refs.length > 0) {
       applyInspirationToStudio({
         refImages: refs.map((r) => ({
           imagePath: r.image_path,
-          label: r.label || item.title || "模板参考图",
+          label: localizeDefaultRefLabel(r.label, locale) || item.title || t("inspirations.fallback.templateRef"),
           role: r.role,
         })),
       });
       void markUsed(item.id);
       setActiveTab("studio");
-      pushToast("success", `已将 ${refs.length} 张参考图加入创作台`);
+      pushToast("success", t("inspirations.toast.addedRefs", { count: refs.length }));
       return;
     }
     const targetPath = activeSample?.image_path || item.image_path;
@@ -134,14 +138,14 @@ export function InspirationsView() {
       refImages: [
         {
           imagePath: targetPath,
-          label: item.title || "示例图参考",
+          label: item.title || t("inspirations.fallback.exampleRef"),
           role: item.default_ref_role || "style",
         },
       ],
     });
     void markUsed(item.id);
     setActiveTab("studio");
-    pushToast("success", `已将示例图「${item.title}」复用为参考图并加入创作台`);
+    pushToast("success", t("inspirations.toast.reusedExampleRef", { title: item.title }));
   };
 
   const handleCopyPrompt = async (item: InspirationTemplate) => {
@@ -149,9 +153,9 @@ export function InspirationsView() {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      pushToast("success", "Prompt 已复制到剪贴板");
+      pushToast("success", t("inspirations.toast.copied"));
     } catch {
-      pushToast("error", "复制失败");
+      pushToast("error", t("inspirations.toast.copyFailed"));
     }
   };
 
@@ -162,7 +166,7 @@ export function InspirationsView() {
       await deleteInspiration(pendingDelete.id);
       setPendingDelete(null);
     } catch (err) {
-      pushToast("error", `删除失败: ${String(err)}`);
+      pushToast("error", t("inspirations.toast.deleteFailed", { error: formatAppError(err, locale) }));
     } finally {
       setDeleting(false);
     }
@@ -174,11 +178,11 @@ export function InspirationsView() {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-sm font-semibold">灵感模板库</h1>
-            <Badge>{items.length} 条收藏</Badge>
+            <h1 className="text-sm font-semibold">{t("inspirations.header.title")}</h1>
+            <Badge>{t("inspirations.header.countBadge", { count: items.length })}</Badge>
           </div>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            沉淀优秀示例图与 Prompt，抽离 {"{{变量}}"} 后一键复刻或换主体生成
+            {t("inspirations.header.subtitle")}
           </p>
         </div>
 
@@ -188,7 +192,7 @@ export function InspirationsView() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索标题、Prompt、标签、作者..."
+              placeholder={t("inspirations.header.searchPlaceholder")}
               className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-2.5 text-xs placeholder:text-[var(--text-muted)]"
             />
           </div>
@@ -199,7 +203,7 @@ export function InspirationsView() {
             onClick={() => setFavoritesOnly(!favoritesOnly)}
           >
             <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
-            仅收藏
+            {t("inspirations.header.favoritesOnly")}
           </Button>
 
           <Button
@@ -211,7 +215,7 @@ export function InspirationsView() {
             }}
           >
             <Plus className="h-3.5 w-3.5" />
-            新建灵感模板
+            {t("inspirations.header.newTemplate")}
           </Button>
         </div>
       </header>
@@ -228,7 +232,7 @@ export function InspirationsView() {
                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             }`}
           >
-            全部
+            {t("common.all")}
           </button>
           {categories.map((cat) => (
             <button
@@ -241,7 +245,7 @@ export function InspirationsView() {
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
-              {cat}
+              {localizeInspirationCategory(cat, locale)}
             </button>
           ))}
         </div>
@@ -251,15 +255,15 @@ export function InspirationsView() {
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
         {loading && items.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
-            加载灵感模板中...
+            {t("inspirations.loading")}
           </div>
         ) : items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <Bookmark className="h-10 w-10 text-[var(--text-muted)]" />
             <div>
-              <div className="text-sm font-medium">还没有收藏的灵感模板</div>
+              <div className="text-sm font-medium">{t("inspirations.empty.title")}</div>
               <p className="mt-1 max-w-md text-xs text-[var(--text-muted)]">
-                点击右上角「新建灵感模板」，保存示例图与 Prompt，支持直接 Cmd+V 粘贴图片并用 AI 抽离可替换变量。
+                {t("inspirations.empty.desc")}
               </p>
             </div>
             <Button
@@ -271,7 +275,7 @@ export function InspirationsView() {
               }}
             >
               <Plus className="h-3.5 w-3.5" />
-              立即收藏第一条
+              {t("inspirations.empty.cta")}
             </Button>
           </div>
         ) : (
@@ -287,7 +291,7 @@ export function InspirationsView() {
             renderItem={(item) => {
               const tags = parseTagsJson(item.tags_json);
               const vars = parseVariablesJson(item.variables_json);
-              const refs = parseInspirationRefsJson(item.reference_images_json);
+              const refs = parseInspirationRefsJson(item.reference_images_json, t("common.referenceImage"));
               const samples = parseInspirationSamplesJson(
                 item.sample_images_json,
                 item.image_path,
@@ -312,25 +316,25 @@ export function InspirationsView() {
                     ) : (
                       <div className="flex h-28 w-full flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
                         <ImageIcon className="h-6 w-6 opacity-40" />
-                        <span className="text-[10px]">纯文字 Prompt 模板</span>
+                        <span className="text-[10px]">{t("inspirations.card.textOnlyTemplate")}</span>
                       </div>
                     )}
 
                     <div className="absolute left-2 right-11 top-2 flex flex-wrap gap-1">
                       <Badge className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs">
-                        {item.category || "通用"}
+                        {localizeInspirationCategory(item.category || "通用", locale)}
                       </Badge>
                       {vars.length > 0 && (
                         <Badge
                           variant="success"
                           className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs"
                         >
-                          {vars.length} 变量
+                          {t("inspirations.card.varsBadge", { count: vars.length })}
                         </Badge>
                       )}
                       {refs.length > 0 && (
                         <Badge className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs">
-                          {refs.length} 参考图
+                          {t("inspirations.card.refsBadge", { count: refs.length })}
                         </Badge>
                       )}
                       {item.aspect_ratio && item.aspect_ratio !== "auto" && (
@@ -343,7 +347,11 @@ export function InspirationsView() {
                     <button
                       type="button"
                       onClick={() => void toggleFavorite(item.id)}
-                      title={item.is_favorite ? "取消收藏" : "收藏置顶"}
+                      title={
+                        item.is_favorite
+                          ? t("inspirations.card.unfavorite")
+                          : t("inspirations.card.favorite")
+                      }
                       className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 text-[var(--text-secondary)] backdrop-blur-xs hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <Heart
@@ -364,7 +372,7 @@ export function InspirationsView() {
                               [item.id]: (activeSampleIdx - 1 + samples.length) % samples.length,
                             }));
                           }}
-                          title="上一张示例图"
+                          title={t("inspirations.card.prevSample")}
                           className="absolute left-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover/preview:opacity-100 cursor-pointer"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" />
@@ -378,7 +386,7 @@ export function InspirationsView() {
                               [item.id]: (activeSampleIdx + 1) % samples.length,
                             }));
                           }}
-                          title="下一张示例图"
+                          title={t("inspirations.card.nextSample")}
                           className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover/preview:opacity-100 cursor-pointer"
                         >
                           <ChevronRight className="h-3.5 w-3.5" />
@@ -392,7 +400,7 @@ export function InspirationsView() {
                                 e.stopPropagation();
                                 setCardSampleIndex((prev) => ({ ...prev, [item.id]: sIdx }));
                               }}
-                              title={`查看第 ${sIdx + 1} 张示例图`}
+                              title={t("inspirations.card.viewSampleN", { index: sIdx + 1 })}
                               className={`h-1.5 rounded-full transition-all cursor-pointer ${
                                 sIdx === activeSampleIdx
                                   ? "w-3.5 bg-white"
@@ -417,7 +425,7 @@ export function InspirationsView() {
                         </h3>
                         {item.usage_count > 0 && (
                           <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
-                            用过 {item.usage_count} 次
+                            {t("inspirations.card.usedCount", { count: item.usage_count })}
                           </span>
                         )}
                       </div>
@@ -432,14 +440,14 @@ export function InspirationsView() {
                               className="inline-flex items-center gap-0.5 hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               <ExternalLink className="h-2.5 w-2.5" />
-                              来源
+                              {t("inspirations.card.source")}
                             </button>
                           )}
                         </div>
                       )}
 
                       <p className="line-clamp-3 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]">
-                        {displayPrompt || "（无文本 Prompt）"}
+                        {displayPrompt || t("inspirations.card.noTextPrompt")}
                       </p>
 
                       {tags.length > 0 && (
@@ -466,7 +474,7 @@ export function InspirationsView() {
                           onClick={() => setApplyingItem(item)}
                         >
                           <Sparkles className="h-3 w-3 shrink-0" />
-                          <span className="truncate">套用模板</span>
+                          <span className="truncate">{t("inspirations.card.applyTemplate")}</span>
                         </Button>
 
                         <div className="flex shrink-0 items-center gap-0.5">
@@ -476,7 +484,7 @@ export function InspirationsView() {
                               variant="ghost"
                               className="h-7 w-7"
                               onClick={() => void handleCopyPrompt(item)}
-                              title="复制 Prompt"
+                              title={t("inspirations.card.copyPrompt")}
                             >
                               <Copy className="h-3.5 w-3.5" />
                             </Button>
@@ -489,7 +497,7 @@ export function InspirationsView() {
                               setEditingItem(item);
                               setEditorOpen(true);
                             }}
-                            title="编辑模板"
+                            title={t("inspirations.card.editTemplate")}
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </Button>
@@ -498,7 +506,7 @@ export function InspirationsView() {
                             variant="ghost"
                             className="h-7 w-7 text-[var(--status-danger)]"
                             onClick={() => setPendingDelete(item)}
-                            title="删除模板"
+                            title={t("inspirations.card.deleteTemplate")}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -513,9 +521,9 @@ export function InspirationsView() {
                               variant="secondary"
                               className="min-w-0 flex-1 px-2"
                               onClick={() => handleQuickPromptOnly(item)}
-                              title="直接将 Prompt 写入创作台"
+                              title={t("inspirations.card.onlyPromptTitle")}
                             >
-                              <span className="truncate">仅 Prompt</span>
+                              <span className="truncate">{t("inspirations.card.onlyPrompt")}</span>
                             </Button>
                           )}
                           {refs.length > 0 ? (
@@ -524,9 +532,9 @@ export function InspirationsView() {
                               variant="secondary"
                               className="min-w-0 flex-1 px-2"
                               onClick={() => handleQuickRefOnly(item, activeSample)}
-                              title="仅将模板参考图添加到创作台"
+                              title={t("inspirations.card.onlyRefsTitle")}
                             >
-                              <span className="truncate">仅参考图</span>
+                              <span className="truncate">{t("inspirations.card.onlyRefs")}</span>
                             </Button>
                           ) : (
                             activeSample && (
@@ -535,9 +543,9 @@ export function InspirationsView() {
                                 variant="secondary"
                                 className="min-w-0 flex-1 px-2"
                                 onClick={() => handleQuickRefOnly(item, activeSample)}
-                                title="将当前示例图复用为参考图并添加到创作台"
+                                title={t("inspirations.card.reuseExampleTitle")}
                               >
-                                <span className="truncate">复用示例图</span>
+                                <span className="truncate">{t("inspirations.card.reuseExample")}</span>
                               </Button>
                             )
                           )}
@@ -574,9 +582,9 @@ export function InspirationsView() {
       >
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>确认删除灵感模板</DialogTitle>
+            <DialogTitle>{t("inspirations.delete.title")}</DialogTitle>
             <DialogDescription>
-              删除后将从灵感模板库移除此条目，此操作无法撤销。
+              {t("inspirations.delete.desc")}
             </DialogDescription>
           </DialogHeader>
           {pendingDelete && (
@@ -584,7 +592,9 @@ export function InspirationsView() {
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
                 <div className="font-medium text-[var(--text-primary)]">{pendingDelete.title}</div>
                 <div className="mt-1 line-clamp-2 text-[11px] text-[var(--text-muted)]">
-                  {pendingDelete.template_prompt || pendingDelete.original_prompt || "无 Prompt 文本"}
+                  {pendingDelete.template_prompt ||
+                    pendingDelete.original_prompt ||
+                    t("inspirations.delete.noPrompt")}
                 </div>
               </div>
               <div className="flex justify-end gap-2">
@@ -593,14 +603,14 @@ export function InspirationsView() {
                   disabled={deleting}
                   onClick={() => setPendingDelete(null)}
                 >
-                  取消
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   variant="danger"
                   disabled={deleting}
                   onClick={() => void handleConfirmDelete()}
                 >
-                  {deleting ? "删除中..." : "确认删除"}
+                  {deleting ? t("inspirations.delete.deleting") : t("inspirations.delete.confirm")}
                 </Button>
               </div>
             </div>

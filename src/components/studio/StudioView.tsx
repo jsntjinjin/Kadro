@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Heart, Trash2 } from "lucide-react";
+import { useI18n } from "@/i18n";
 import { dimensionsToWeight } from "@/lib/masonry";
 import { vaultAssetUrl } from "@/lib/tauri-api";
 import { useGalleryStore } from "@/stores/galleryStore";
@@ -17,6 +18,7 @@ import { ReferenceSlots } from "./ReferenceSlots";
 import { StudioAssetPreviewDialog } from "./StudioAssetPreviewDialog";
 
 export function StudioView() {
+  const { t } = useI18n();
   const {
     recentItems,
     stackSeries,
@@ -65,10 +67,10 @@ export function StudioView() {
       local_path: item.asset.file_path,
       pack_id: null,
       pack_item_id: item.asset.id,
-      label: item.generation.raw_prompt.slice(0, 18) || "作品参考",
+      label: item.generation.raw_prompt.slice(0, 18) || t("studio.recent.artworkRefFallback"),
     };
     addReferenceSlot(slot);
-    pushToast("success", "已将该成品加入参考图槽位");
+    pushToast("success", t("studio.toast.addedArtworkRef"));
   };
 
   const handleConfirmDelete = async (assetId: string) => {
@@ -101,21 +103,21 @@ export function StudioView() {
         <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              最近 3 天出图 ({recentItems.length})
+              {t("studio.recent.title", { count: recentItems.length })}
             </span>
             <button
               type="button"
               onClick={() => setActiveTab("gallery")}
               className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              查看全部作品库
+              {t("studio.recent.viewGallery")}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           {recentItems.length === 0 ? (
             <div className="py-6 text-center text-xs text-[var(--text-muted)]">
-              最近 3 天暂无出图，生成的图片将自动保存在本地并在此显示，支持一键复刻配方。
+              {t("studio.recent.empty")}
             </div>
           ) : (
             <MasonryGrid
@@ -148,14 +150,14 @@ export function StudioView() {
                       onClick={() => remixFromGeneration(item.generation)}
                       className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-black cursor-pointer"
                     >
-                      复刻
+                      {t("studio.recent.remix")}
                     </button>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => void toggleFavorite(item.asset.id)}
                         className="text-white cursor-pointer"
-                        title="收藏"
+                        title={t("studio.recent.favorite")}
                       >
                         <Heart
                           className={`h-3.5 w-3.5 ${item.asset.is_favorite ? "fill-white" : ""}`}
@@ -165,7 +167,7 @@ export function StudioView() {
                         type="button"
                         onClick={() => setPendingDeleteItem(item)}
                         className="text-white hover:text-[var(--status-danger)] cursor-pointer"
-                        title="删除图片"
+                        title={t("studio.recent.delete")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

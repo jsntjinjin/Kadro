@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { t } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { SERIES_TYPE_PRESETS, syncRecipeSocialSize } from "@/lib/presets";
 import { api } from "@/lib/tauri-api";
 import type {
@@ -151,7 +153,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
 
     try {
       const created = await api.saveSeries({
-        title: "新套图项目",
+        title: t("series.defaultTitle"),
         topic: "",
         series_type: preset.id,
         target_count: preset.defaultCount,
@@ -170,7 +172,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       set({ seriesList: list, activeSeries: full });
       return full;
     } catch (err) {
-      pushToast("error", `创建套图失败: ${String(err)}`);
+      pushToast("error", t("series.toast.createFailed", { error: formatAppError(err) }));
       return null;
     }
   },
@@ -201,10 +203,12 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       await useGalleryStore.getState().loadGallery();
       pushToast(
         "info",
-        deletedCount > 0 ? `已彻底删除套图及 ${deletedCount} 张图片` : "已删除套图项目",
+        deletedCount > 0
+          ? t("series.toast.deletedWithImages", { count: deletedCount })
+          : t("series.toast.deletedProject"),
       );
     } catch (err) {
-      pushToast("error", `删除套图失败: ${String(err)}`);
+      pushToast("error", t("series.toast.deleteFailed", { error: formatAppError(err) }));
       throw err;
     }
   },
@@ -218,7 +222,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     }
     const p = active.project;
     if (!p.topic.trim()) {
-      pushToast("error", "请先输入套图主题，例如：雨天街拍姿势指南，复古手绘风");
+      pushToast("error", t("series.toast.enterTopic"));
       return;
     }
     const promptModelId =
@@ -226,7 +230,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       settings.default_prompt_model_id ||
       models.find((m) => m.role === "prompt_llm")?.id;
     if (!promptModelId) {
-      pushToast("error", "请先在「设置」中添加并绑定 Prompt 文本模型");
+      pushToast("error", t("series.toast.bindPromptModel"));
       return;
     }
 
@@ -273,14 +277,23 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       if (planned.project.id !== p.id) {
         pushToast(
           "success",
-          `已保留原套图，并新建「${planned.project.title}」（${planned.pages.length} 页）`,
+          t("series.toast.plannedAsNew", {
+            title: planned.project.title,
+            count: planned.pages.length,
+          }),
         );
       } else {
-        pushToast("success", `已规划「${planned.project.title}」，共 ${planned.pages.length} 页`);
+        pushToast(
+          "success",
+          t("series.toast.planned", {
+            title: planned.project.title,
+            count: planned.pages.length,
+          }),
+        );
       }
     } catch (err) {
       set({ planning: false });
-      pushToast("error", `AI 规划失败: ${String(err)}`);
+      pushToast("error", t("series.toast.planFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -316,7 +329,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       series_id: active.project.id,
       page_index: nextIdx,
       page_role: nextIdx === 0 ? "cover" : "step",
-      title: `第 ${nextIdx + 1} 页`,
+      title: t("series.defaultPageTitle", { num: nextIdx + 1 }),
       copy_text: "",
       layout_hint: "",
       prompt: "",
@@ -344,10 +357,12 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       await useGalleryStore.getState().loadGallery();
       pushToast(
         "info",
-        deletedCount > 0 ? `已彻底删除该分镜及 ${deletedCount} 张图片` : "已删除该分镜页面",
+        deletedCount > 0
+          ? t("series.toast.deletedPageWithImages", { count: deletedCount })
+          : t("series.toast.deletedPage"),
       );
     } catch (err) {
-      pushToast("error", `删除分镜失败: ${String(err)}`);
+      pushToast("error", t("series.toast.deletePageFailed", { error: formatAppError(err) }));
       throw err;
     }
   },
@@ -438,7 +453,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
         blocks.layout_prompt = item.prompt_snippet || item.title;
       }
       await get().saveProjectPatch({ recipe_blocks_json: JSON.stringify(blocks) });
-      pushToast("success", `已为套图应用视觉积木「${item.title}」`);
+      pushToast("success", t("series.toast.appliedBlock", { title: item.title }));
       return;
     }
 
@@ -461,10 +476,10 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
 
     if (target.type === "global") {
       await get().addGlobalRef(slot);
-      pushToast("success", `已添加全局参考图「${item.title}」`);
+      pushToast("success", t("series.toast.addedGlobalRef", { title: item.title }));
     } else {
       await get().addPageRef(target.pageId, slot);
-      pushToast("success", `已为该页添加参考图「${item.title}」`);
+      pushToast("success", t("series.toast.addedPageRef", { title: item.title }));
     }
   },
 
@@ -472,7 +487,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     const active = get().activeSeries;
     const { pushToast } = useSettingsStore.getState();
     if (!active || active.pages.length === 0) {
-      pushToast("error", "请先规划或添加至少一页套图");
+      pushToast("error", t("series.toast.needPages"));
       return;
     }
     try {
@@ -483,9 +498,9 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       });
       set({ activeBatchJobId: jobId });
       await useStudioStore.getState().refreshJobs();
-      pushToast("info", "套图批量生成已启动");
+      pushToast("info", t("series.toast.batchStarted"));
     } catch (err) {
-      pushToast("error", `启动批量生成失败: ${String(err)}`);
+      pushToast("error", t("series.toast.batchStartFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -503,7 +518,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       set({ activeBatchJobId: jobId });
       await useStudioStore.getState().refreshJobs();
     } catch (err) {
-      pushToast("error", `单页生成失败: ${String(err)}`);
+      pushToast("error", t("series.toast.pageGenFailed", { error: formatAppError(err) }));
     }
   },
 
@@ -543,9 +558,9 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     if (!active) return;
     try {
       const count = await api.exportSeriesFolder(active.project.id, targetDir);
-      pushToast("success", `已导出 ${count} 张成品图到所选文件夹`);
+      pushToast("success", t("series.toast.exported", { count }));
     } catch (err) {
-      pushToast("error", `导出失败: ${String(err)}`);
+      pushToast("error", t("series.toast.exportFailed", { error: formatAppError(err) }));
     }
   },
 

@@ -31,6 +31,7 @@ import type {
   RecipeBlockPresetInput,
   ReferenceImageSlot,
   RemoteModelInfo,
+  ResolvedLocale,
   SeriesBatchRequest,
   SeriesDeleteSummary,
   SeriesPage,
@@ -106,6 +107,7 @@ export function referenceSlotImageUrl(slot: ReferenceImageSlot): string {
 export const api = {
   // App lifecycle
   confirmQuitApp: () => invoke<void>("confirm_quit_app"),
+  syncUiLocale: (locale: ResolvedLocale) => invoke<void>("sync_ui_locale", { locale }),
 
   // Providers & Models
   listProviders: () => invoke<Provider[]>("list_providers"),

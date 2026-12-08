@@ -13,6 +13,15 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import {
+  canonicalizeInspirationCategory,
+  getReferenceRoleLabel,
+  localizeDefaultRefLabel,
+  localizeInspirationCategory,
+  localizeSocialSizeOption,
+} from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import {
   extractTemplateVariables,
   parseInspirationRefsJson,
@@ -51,11 +60,11 @@ import {
 
 const CATEGORY_SUGGESTIONS = ["人像", "海报", "产品", "插画", "摄影", "UI设计", "通用"];
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function readFileAsDataUrl(file: File, fallbackError: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("读取图片失败"));
+    reader.onerror = () => reject(reader.error ?? new Error(fallbackError));
     reader.readAsDataURL(file);
   });
 }
@@ -69,6 +78,7 @@ export function InspirationEditorDialog({
   editing: InspirationTemplate | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { locale, t } = useI18n();
   const { models, settings, pushToast } = useSettingsStore();
   const { saveInspiration, saving } = useInspirationStore();
 
@@ -80,7 +90,7 @@ export function InspirationEditorDialog({
   const [templatePrompt, setTemplatePrompt] = useState("");
   const [variables, setVariables] = useState<TemplateVariable[]>([]);
   const [negativePrompt, setNegativePrompt] = useState("");
-  const [category, setCategory] = useState("通用");
+  const [category, setCategory] = useState(() => localizeInspirationCategory("通用", locale));
   const [tagsText, setTagsText] = useState("");
   const [aspectRatio, setAspectRatio] = useState("auto");
   const [sourceAuthor, setSourceAuthor] = useState("");
@@ -138,12 +148,12 @@ export function InspirationEditorDialog({
           editing.thumb_path,
         ),
       );
-      setRefImages(parseInspirationRefsJson(editing.reference_images_json));
+      setRefImages(parseInspirationRefsJson(editing.reference_images_json, t("common.referenceImage")));
       setOriginalPrompt(editing.original_prompt);
       setTemplatePrompt(editing.template_prompt);
       setVariables(parseVariablesJson(editing.variables_json));
       setNegativePrompt(editing.negative_prompt);
-      setCategory(editing.category || "通用");
+      setCategory(localizeInspirationCategory(editing.category || "通用", locale));
       setTagsText(parseTagsJson(editing.tags_json).join(", "));
       setAspectRatio(editing.aspect_ratio || "auto");
       setSourceAuthor(editing.source_author);
@@ -157,7 +167,7 @@ export function InspirationEditorDialog({
       setTemplatePrompt("");
       setVariables([]);
       setNegativePrompt("");
-      setCategory("通用");
+      setCategory(localizeInspirationCategory("通用", locale));
       setTagsText("");
       setAspectRatio("auto");
       setSourceAuthor("");
@@ -196,7 +206,7 @@ export function InspirationEditorDialog({
     try {
       const added: InspirationSampleImage[] = [];
       for (const file of imageFiles) {
-        const dataUrl = await readFileAsDataUrl(file);
+        const dataUrl = await readFileAsDataUrl(file, t("inspirations.editor.readImageFailed"));
         const archived = await api.importInspirationImageBase64(dataUrl, file.type || null);
         added.push({
           id: crypto.randomUUID(),
@@ -207,10 +217,12 @@ export function InspirationEditorDialog({
       appendSampleImages(added);
       pushToast(
         "success",
-        added.length > 1 ? `已添加 ${added.length} 张模板示例图` : "模板示例图已添加",
+        added.length > 1
+          ? t("inspirations.editor.samplesAdded", { count: added.length })
+          : t("inspirations.editor.sampleAdded"),
       );
     } catch (err) {
-      pushToast("error", `导入示例图失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.importSampleFailed", { error: formatAppError(err, locale) }));
     } finally {
       setUploadingExample(false);
     }
@@ -219,9 +231,9 @@ export function InspirationEditorDialog({
   const importRefFile = async (file: File) => {
     setUploadingRef(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await readFileAsDataUrl(file, t("inspirations.editor.readImageFailed"));
       const archived = await api.importInspirationImageBase64(dataUrl, file.type || null);
-      const label = file.name.replace(/\.[^.]+$/, "") || "参考图";
+      const label = file.name.replace(/\.[^.]+$/, "") || t("common.referenceImage");
       setRefImages((prev) => {
         if (prev.some((r) => r.image_path === archived.image_path)) return prev;
         return [
@@ -235,9 +247,9 @@ export function InspirationEditorDialog({
           },
         ];
       });
-      pushToast("success", "参考图已添加到模板");
+      pushToast("success", t("inspirations.editor.refAdded"));
     } catch (err) {
-      pushToast("error", `导入参考图失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.importRefFailed", { error: formatAppError(err, locale) }));
     } finally {
       setUploadingRef(false);
     }
@@ -272,7 +284,7 @@ export function InspirationEditorDialog({
   const handlePickExampleFiles = async () => {
     const selected = await openFileDialog({
       multiple: true,
-      title: "选择模板示例图",
+      title: t("inspirations.editor.pickSampleTitle"),
       filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
     });
     const paths = Array.isArray(selected)
@@ -295,10 +307,12 @@ export function InspirationEditorDialog({
       appendSampleImages(added);
       pushToast(
         "success",
-        added.length > 1 ? `已添加 ${added.length} 张模板示例图` : "模板示例图已导入",
+        added.length > 1
+          ? t("inspirations.editor.samplesAdded", { count: added.length })
+          : t("inspirations.editor.sampleImported"),
       );
     } catch (err) {
-      pushToast("error", `导入示例图失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.importSampleFailed", { error: formatAppError(err, locale) }));
     } finally {
       setUploadingExample(false);
     }
@@ -325,13 +339,13 @@ export function InspirationEditorDialog({
       return [target, ...prev.filter((_, i) => i !== index)];
     });
     setActiveSampleIndex(0);
-    pushToast("success", "已设为封面示例图");
+    pushToast("success", t("inspirations.editor.sampleSetCover"));
   };
 
   const handlePickRefFiles = async () => {
     const selected = await openFileDialog({
       multiple: true,
-      title: "选择模板参考图",
+      title: t("inspirations.editor.pickRefTitle"),
       filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }],
     });
     const paths = Array.isArray(selected)
@@ -345,13 +359,13 @@ export function InspirationEditorDialog({
       const added: InspirationRefItem[] = [];
       for (const p of paths) {
         const archived = await api.importInspirationImagePath(p);
-        const fileName = p.split(/[\\/]/).pop() || "参考图";
+        const fileName = p.split(/[\\/]/).pop() || t("common.referenceImage");
         added.push({
           id: crypto.randomUUID(),
           image_path: archived.image_path,
           thumb_path: archived.thumb_path,
           role: "style",
-          label: fileName.replace(/\.[^.]+$/, "") || "参考图",
+          label: fileName.replace(/\.[^.]+$/, "") || t("common.referenceImage"),
         });
       }
       setRefImages((prev) => {
@@ -363,9 +377,9 @@ export function InspirationEditorDialog({
         }
         return next;
       });
-      pushToast("success", `已添加 ${added.length} 张参考图`);
+      pushToast("success", t("inspirations.editor.refsAdded", { count: added.length }));
     } catch (err) {
-      pushToast("error", `导入参考图失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.importRefFailed", { error: formatAppError(err, locale) }));
     } finally {
       setUploadingRef(false);
     }
@@ -374,7 +388,7 @@ export function InspirationEditorDialog({
   const handleReuseExampleAsRef = () => {
     if (!activeSample) return;
     if (refImages.some((r) => r.image_path === activeSample.image_path)) {
-      pushToast("info", "当前示例图已在参考图列表中");
+      pushToast("info", t("inspirations.editor.sampleAlreadyInRefs"));
       return;
     }
     setRefImages((prev) => [
@@ -386,20 +400,20 @@ export function InspirationEditorDialog({
         role: "style",
         label:
           sampleImages.length > 1
-            ? `${title.trim() || "示例图参考"} #${safeActiveIndex + 1}`
-            : title.trim() || "示例图参考",
+            ? `${title.trim() || t("inspirations.fallback.exampleRef")} #${safeActiveIndex + 1}`
+            : title.trim() || t("inspirations.fallback.exampleRef"),
       },
     ]);
-    pushToast("success", "已将当前示例图添加到参考图列表");
+    pushToast("success", t("inspirations.editor.sampleAddedToRefs"));
   };
 
   const handleReversePrompt = async () => {
     if (!activeSample) {
-      pushToast("error", "请先上传模板示例图");
+      pushToast("error", t("inspirations.editor.uploadSampleFirst"));
       return;
     }
     if (!preferredVisionModelId) {
-      pushToast("error", "请先在设置中配置支持 Vision（看图）的 Prompt 模型");
+      pushToast("error", t("inspirations.editor.noVisionModel"));
       return;
     }
     setReversingImage(true);
@@ -411,7 +425,7 @@ export function InspirationEditorDialog({
         local_path: activeSample.image_path,
         pack_id: null,
         pack_item_id: null,
-        label: title || "模板示例图",
+        label: title || t("inspirations.editor.samplePreviewAlt"),
       };
       const reversed = await api.reversePromptFromImage(
         preferredVisionModelId,
@@ -419,9 +433,9 @@ export function InspirationEditorDialog({
         settings.default_prompt_lang || "en",
       );
       setOriginalPrompt(reversed);
-      pushToast("success", "已从示例图反推出 Prompt");
+      pushToast("success", t("inspirations.editor.reverseSuccess"));
     } catch (err) {
-      pushToast("error", `AI 以图反推失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.reverseFailed", { error: formatAppError(err, locale) }));
     } finally {
       setReversingImage(false);
     }
@@ -430,11 +444,11 @@ export function InspirationEditorDialog({
   const handleAiExtractVariables = async () => {
     const srcPrompt = originalPrompt.trim() || templatePrompt.trim();
     if (!srcPrompt) {
-      pushToast("error", "请先输入原始 Prompt 或使用 AI 以图反推");
+      pushToast("error", t("inspirations.editor.inputPromptFirst"));
       return;
     }
     if (!preferredPromptModelId) {
-      pushToast("error", "请先在设置中配置 Prompt 完善模型");
+      pushToast("error", t("inspirations.editor.noPromptModel"));
       return;
     }
     setExtractingTpl(true);
@@ -443,15 +457,15 @@ export function InspirationEditorDialog({
       setTemplatePrompt(draft.template_prompt);
       setVariables(extractTemplateVariables(draft.template_prompt, draft.variables));
       if (!title.trim() && draft.title) setTitle(draft.title);
-      if ((!category.trim() || category === "通用") && draft.category) {
-        setCategory(draft.category);
+      if ((!category.trim() || canonicalizeInspirationCategory(category) === "通用") && draft.category) {
+        setCategory(localizeInspirationCategory(draft.category, locale));
       }
       if (!tagsText.trim() && draft.tags.length > 0) {
         setTagsText(draft.tags.join(", "));
       }
-      pushToast("success", `已抽离 ${draft.variables.length} 个可替换变量`);
+      pushToast("success", t("inspirations.editor.extractSuccess", { count: draft.variables.length }));
     } catch (err) {
-      pushToast("error", `AI 抽离模板失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.extractFailed", { error: formatAppError(err, locale) }));
     } finally {
       setExtractingTpl(false);
     }
@@ -469,7 +483,7 @@ export function InspirationEditorDialog({
   const handleSave = async () => {
     const tags = tagsText
       .split(/[,，\s]+/)
-      .map((t) => t.trim())
+      .map((tag) => tag.trim())
       .filter(Boolean);
     try {
       const coverSample = sampleImages[0];
@@ -484,7 +498,7 @@ export function InspirationEditorDialog({
         template_prompt: templatePrompt,
         variables_json: JSON.stringify(variables),
         negative_prompt: negativePrompt,
-        category,
+        category: canonicalizeInspirationCategory(category),
         tags_json: JSON.stringify(tags),
         default_ref_role: refImages[0]?.role ?? "style",
         aspect_ratio: aspectRatio,
@@ -493,10 +507,13 @@ export function InspirationEditorDialog({
         notes,
         is_favorite: editing?.is_favorite ?? false,
       });
-      pushToast("success", editing ? "灵感模板已更新" : "已保存到灵感模板库");
+      pushToast(
+        "success",
+        editing ? t("inspirations.editor.updated") : t("inspirations.editor.saved"),
+      );
       onOpenChange(false);
     } catch (err) {
-      pushToast("error", `保存失败: ${String(err)}`);
+      pushToast("error", t("inspirations.editor.saveFailed", { error: formatAppError(err, locale) }));
     }
   };
 
@@ -504,9 +521,11 @@ export function InspirationEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editing ? "编辑灵感模板" : "新建灵感模板"}</DialogTitle>
+          <DialogTitle>
+            {editing ? t("inspirations.editor.editTitle") : t("inspirations.editor.createTitle")}
+          </DialogTitle>
           <DialogDescription>
-            保存示例效果图与 Prompt，支持抽离 {"{{变量}}"} 形成可复用模板，并可按需附加参考图。
+            {t("inspirations.editor.desc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -517,9 +536,16 @@ export function InspirationEditorDialog({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  模板示例图（效果预览{sampleImages.length > 0 ? ` · ${sampleImages.length} 张` : ""}）
+                  {t("inspirations.editor.sampleSection", {
+                    countPart:
+                      sampleImages.length > 0
+                        ? t("inspirations.editor.sampleCountPart", { count: sampleImages.length })
+                        : "",
+                  })}
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">支持多图，仅作预览</span>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  {t("inspirations.editor.multiSampleHint")}
+                </span>
               </div>
               <div
                 onClick={() => setPasteZone("example")}
@@ -548,14 +574,14 @@ export function InspirationEditorDialog({
                     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                       <img
                         src={vaultAssetUrl(activeSample.thumb_path || activeSample.image_path)}
-                        alt={title || "示例图预览"}
+                        alt={title || t("inspirations.editor.samplePreviewAlt")}
                         className="h-full w-full object-contain"
                       />
                       {sampleImages.length > 1 && (
                         <>
                           {safeActiveIndex === 0 && (
                             <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
-                              封面
+                              {t("inspirations.editor.coverBadge")}
                             </span>
                           )}
                           <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] tabular-nums text-white">
@@ -582,17 +608,21 @@ export function InspirationEditorDialog({
                                 type="button"
                                 onClick={() => setActiveSampleIndex(idx)}
                                 className="h-full w-full cursor-pointer"
-                                title={idx === 0 ? "封面示例图" : `查看第 ${idx + 1} 张示例图`}
+                                title={
+                                  idx === 0
+                                    ? t("inspirations.editor.coverSampleTitle")
+                                    : t("inspirations.card.viewSampleN", { index: idx + 1 })
+                                }
                               >
                                 <img
                                   src={vaultAssetUrl(sample.thumb_path || sample.image_path)}
-                                  alt={`示例图 ${idx + 1}`}
+                                  alt={t("inspirations.editor.sampleAltN", { index: idx + 1 })}
                                   className="h-full w-full object-cover"
                                 />
                               </button>
                               {idx === 0 && (
                                 <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/70 text-center text-[9px] leading-tight text-white">
-                                  封面
+                                  {t("inspirations.editor.coverBadge")}
                                 </span>
                               )}
                               <button
@@ -601,7 +631,7 @@ export function InspirationEditorDialog({
                                   e.stopPropagation();
                                   handleRemoveSampleAt(idx);
                                 }}
-                                title="移除此示例图"
+                                title={t("inspirations.editor.removeSampleTitle")}
                                 className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-white opacity-0 transition-opacity hover:bg-[var(--status-danger)] group-hover:opacity-100 cursor-pointer"
                               >
                                 <X className="h-2.5 w-2.5" />
@@ -624,7 +654,7 @@ export function InspirationEditorDialog({
                         ) : (
                           <Plus className="h-3 w-3" />
                         )}
-                        添加示例图
+                        {t("inspirations.editor.addSampleBtn")}
                       </Button>
                       <Button
                         size="sm"
@@ -633,8 +663,8 @@ export function InspirationEditorDialog({
                         onClick={() => void handleReversePrompt()}
                         title={
                           preferredVisionModelId
-                            ? "用 Vision 模型反推当前示例图的 Prompt"
-                            : "需先配置 Vision 模型"
+                            ? t("inspirations.editor.aiReverseTitle")
+                            : t("inspirations.editor.aiReverseNoVisionTitle")
                         }
                       >
                         {reversingImage ? (
@@ -642,17 +672,17 @@ export function InspirationEditorDialog({
                         ) : (
                           <Eye className="h-3 w-3" />
                         )}
-                        AI 以图反推
+                        {t("inspirations.editor.aiReverseBtn")}
                       </Button>
                       {safeActiveIndex > 0 && (
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => handleSetSampleAsCover(safeActiveIndex)}
-                          title="将当前示例图设为卡片封面"
+                          title={t("inspirations.editor.setCoverTitle")}
                         >
                           <Star className="h-3 w-3" />
-                          设为封面
+                          {t("inspirations.editor.setCoverBtn")}
                         </Button>
                       )}
                       <Button
@@ -660,7 +690,7 @@ export function InspirationEditorDialog({
                         variant="ghost"
                         className="ml-auto text-[var(--status-danger)]"
                         onClick={() => handleRemoveSampleAt(safeActiveIndex)}
-                        title="移除当前示例图"
+                        title={t("inspirations.editor.removeCurrentSampleTitle")}
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
@@ -674,11 +704,11 @@ export function InspirationEditorDialog({
                       <ImagePlus className="h-6 w-6 text-[var(--text-muted)]" />
                     )}
                     <div className="font-medium text-[var(--text-primary)]">
-                      粘贴、拖拽或选择示例效果图（支持多张）
+                      {t("inspirations.editor.dropSampleTitle")}
                     </div>
                     <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
                       <ClipboardPaste className="h-3 w-3" />
-                      <span>选中此区域后 Cmd+V 可连续追加多张示例图</span>
+                      <span>{t("inspirations.editor.pasteSampleHint")}</span>
                     </div>
                     <Button
                       size="sm"
@@ -688,7 +718,7 @@ export function InspirationEditorDialog({
                       className="mt-1"
                     >
                       <Upload className="h-3 w-3" />
-                      选择示例图...
+                      {t("inspirations.editor.chooseSampleBtn")}
                     </Button>
                   </div>
                 )}
@@ -723,10 +753,10 @@ export function InspirationEditorDialog({
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div>
                   <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                    模板参考图（可选 · {refImages.length} 张）
+                    {t("inspirations.editor.templateRefsTitle", { count: refImages.length })}
                   </span>
                   <div className="text-[10px] text-[var(--text-muted)]">
-                    套用模板时带入的参考图，点击此区域可 Cmd+V 粘贴或拖拽上传
+                    {t("inspirations.editor.templateRefsHint")}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -735,10 +765,10 @@ export function InspirationEditorDialog({
                       size="sm"
                       variant="ghost"
                       onClick={handleReuseExampleAsRef}
-                      title="把当前预览的示例图加入参考图列表"
+                      title={t("inspirations.editor.reuseCurrentSampleTitle")}
                     >
                       <CopyPlus className="h-3 w-3" />
-                      复用当前示例图
+                      {t("inspirations.editor.reuseCurrentSampleBtn")}
                     </Button>
                   )}
                   <Button
@@ -752,7 +782,7 @@ export function InspirationEditorDialog({
                     ) : (
                       <Plus className="h-3 w-3" />
                     )}
-                    添加参考图
+                    {t("inspirations.editor.addRefBtn")}
                   </Button>
                 </div>
               </div>
@@ -766,15 +796,15 @@ export function InspirationEditorDialog({
                     >
                       <img
                         src={vaultAssetUrl(refItem.thumb_path || refItem.image_path)}
-                        alt={refItem.label}
+                        alt={localizeDefaultRefLabel(refItem.label, locale)}
                         className="h-9 w-9 shrink-0 rounded border border-[var(--border-subtle)] object-cover"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[11px] text-[var(--text-primary)]">
-                          {refItem.label}
+                          {localizeDefaultRefLabel(refItem.label, locale)}
                         </div>
                       </div>
-                      <div className="w-24 shrink-0">
+                      <div className="w-28 shrink-0">
                         <Select
                           value={refItem.role}
                           onValueChange={(val) =>
@@ -789,9 +819,9 @@ export function InspirationEditorDialog({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {Object.entries(REFERENCE_ROLE_LABELS).map(([role, label]) => (
+                            {Object.keys(REFERENCE_ROLE_LABELS).map((role) => (
                               <SelectItem key={role} value={role}>
-                                {label}
+                                {getReferenceRoleLabel(role, locale)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -802,7 +832,7 @@ export function InspirationEditorDialog({
                         onClick={() =>
                           setRefImages((prev) => prev.filter((r) => r.id !== refItem.id))
                         }
-                        title="移除此参考图"
+                        title={t("inspirations.editor.removeRefTitle")}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--status-danger)] cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -815,23 +845,25 @@ export function InspirationEditorDialog({
 
             <div>
               <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                标题（留空则自动根据 Prompt 生成）
+                {t("inspirations.editor.titleLabel")}
               </label>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例如：暗调胶片质感港风人像"
+                placeholder={t("inspirations.editor.titlePlaceholder")}
                 className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">分类</label>
+                <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
+                  {t("inspirations.editor.categoryLabel")}
+                </label>
                 <input
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder="人像 / 海报 / 产品..."
+                  placeholder={t("inspirations.editor.categoryPlaceholder")}
                   className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
                 />
                 <div className="mt-1 flex flex-wrap gap-1">
@@ -839,14 +871,14 @@ export function InspirationEditorDialog({
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => setCategory(cat)}
+                      onClick={() => setCategory(localizeInspirationCategory(cat, locale))}
                       className={`rounded px-1.5 py-0.5 text-[10px] cursor-pointer transition-colors ${
-                        category === cat
+                        canonicalizeInspirationCategory(category) === cat
                           ? "bg-[var(--cta-bg)] text-[var(--cta-text)]"
                           : "bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      {cat}
+                      {localizeInspirationCategory(cat, locale)}
                     </button>
                   ))}
                 </div>
@@ -854,17 +886,17 @@ export function InspirationEditorDialog({
 
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                  推荐画幅比例
+                  {t("inspirations.editor.aspectRatioLabel")}
                 </label>
                 <Select value={aspectRatio} onValueChange={setAspectRatio}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="auto">不指定推荐比例</SelectItem>
+                    <SelectItem value="auto">{t("inspirations.editor.aspectRatioAuto")}</SelectItem>
                     {SOCIAL_SIZE_OPTIONS.map((opt) => (
                       <SelectItem key={opt.id} value={opt.sizeValue}>
-                        {opt.label}
+                        {localizeSocialSizeOption(opt, locale).label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -874,12 +906,12 @@ export function InspirationEditorDialog({
 
             <div>
               <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                标签（逗号或空格分隔）
+                {t("inspirations.editor.tagsLabel")}
               </label>
               <input
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
-                placeholder="例如：胶片, 电影光, 夜景"
+                placeholder={t("inspirations.editor.tagsPlaceholder")}
                 className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
               />
             </div>
@@ -887,7 +919,7 @@ export function InspirationEditorDialog({
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                  原作者（可选）
+                  {t("inspirations.editor.authorLabel")}
                 </label>
                 <input
                   value={sourceAuthor}
@@ -898,7 +930,7 @@ export function InspirationEditorDialog({
               </div>
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                  来源链接（可选）
+                  {t("inspirations.editor.sourceUrlLabel")}
                 </label>
                 <input
                   value={sourceUrl}
@@ -915,7 +947,7 @@ export function InspirationEditorDialog({
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  原始 Prompt
+                  {t("inspirations.editor.originalPromptLabel")}
                 </label>
                 <Button
                   size="sm"
@@ -928,14 +960,14 @@ export function InspirationEditorDialog({
                   ) : (
                     <Sparkles className="h-3 w-3" />
                   )}
-                  AI 抽离模板变量
+                  {t("inspirations.editor.aiExtractBtn")}
                 </Button>
               </div>
               <textarea
                 rows={6}
                 value={originalPrompt}
                 onChange={(e) => setOriginalPrompt(e.target.value)}
-                placeholder="粘贴或输入完整的英文或中文 Prompt..."
+                placeholder={t("inspirations.editor.originalPromptPlaceholder")}
                 className="min-h-[132px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
               />
             </div>
@@ -943,7 +975,7 @@ export function InspirationEditorDialog({
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  可复用模板 Prompt（支持 {"{{变量名}}"} 占位符）
+                  {t("inspirations.editor.templatePromptLabel")}
                 </label>
                 {originalPrompt.trim() && !templatePrompt.trim() && (
                   <button
@@ -951,7 +983,7 @@ export function InspirationEditorDialog({
                     onClick={() => handleTemplatePromptChange(originalPrompt)}
                     className="text-[11px] text-[var(--text-secondary)] underline hover:text-[var(--text-primary)] cursor-pointer"
                   >
-                    直接复制原文开始编辑
+                    {t("inspirations.editor.copyOriginalBtn")}
                   </button>
                 )}
               </div>
@@ -959,7 +991,7 @@ export function InspirationEditorDialog({
                 rows={7}
                 value={templatePrompt}
                 onChange={(e) => handleTemplatePromptChange(e.target.value)}
-                placeholder="例如：A cinematic 35mm portrait of {{subject}} wearing {{outfit}} in {{scene}}, moody neon rim light..."
+                placeholder={t("inspirations.editor.templatePromptPlaceholder")}
                 className="min-h-[156px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
               />
             </div>
@@ -968,10 +1000,10 @@ export function InspirationEditorDialog({
               <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[var(--text-primary)]">
-                    识别到的模板变量（{variables.length}）
+                    {t("inspirations.editor.detectedVars", { count: variables.length })}
                   </span>
                   <span className="text-[10px] text-[var(--text-muted)]">
-                    套用模板时可快速填写替换
+                    {t("inspirations.editor.applyVarsHint")}
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -986,13 +1018,13 @@ export function InspirationEditorDialog({
                       <input
                         value={v.label}
                         onChange={(e) => updateVarField(v.key, "label", e.target.value)}
-                        placeholder="显示名称（如 主体）"
+                        placeholder={t("inspirations.editor.varLabelPlaceholder")}
                         className="col-span-4 h-7 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11px]"
                       />
                       <input
                         value={v.default_value}
                         onChange={(e) => updateVarField(v.key, "default_value", e.target.value)}
-                        placeholder="默认值（可选）"
+                        placeholder={t("inspirations.editor.varDefaultPlaceholder")}
                         className="col-span-5 h-7 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11px]"
                       />
                     </div>
@@ -1004,7 +1036,7 @@ export function InspirationEditorDialog({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                  负向提示词 Negative Prompt（可选）
+                  {t("inspirations.editor.negativePromptLabel")}
                 </label>
                 <input
                   value={negativePrompt}
@@ -1015,12 +1047,12 @@ export function InspirationEditorDialog({
               </div>
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-secondary)]">
-                  使用备注（可选）
+                  {t("inspirations.editor.notesLabel")}
                 </label>
                 <input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="如：适合搭配某个生图模型或注意要点"
+                  placeholder={t("inspirations.editor.notesPlaceholder")}
                   className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
                 />
               </div>
@@ -1030,14 +1062,14 @@ export function InspirationEditorDialog({
 
         <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
           <Button variant="secondary" disabled={saving} onClick={() => onOpenChange(false)}>
-            取消
+            {t("common.cancel")}
           </Button>
           <Button
             variant="primary"
             disabled={saving || uploadingExample || uploadingRef}
             onClick={() => void handleSave()}
           >
-            {saving ? "保存中..." : "保存到灵感库"}
+            {saving ? t("inspirations.editor.saving") : t("inspirations.editor.saveBtn")}
           </Button>
         </div>
       </DialogContent>

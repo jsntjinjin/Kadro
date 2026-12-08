@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { BookOpen, Eye, FolderPlus, Plus, RefreshCw, Search, Shield, Trash2 } from "lucide-react";
+import { useI18n, type TranslationKey } from "@/i18n";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
 import { usePackStore } from "@/stores/packStore";
@@ -21,14 +22,15 @@ import {
   Switch,
 } from "@/components/ui/Primitives";
 
-const PACK_TYPE_LABELS: Record<string, string> = {
-  kadro: "标准素材包",
-  ai_pose_gallery: "Pose 图库",
-  handraw_style: "风格配方包",
-  generic_folder: "图片目录",
+const PACK_TYPE_KEYS: Record<string, TranslationKey> = {
+  kadro: "packs.type.kadro",
+  ai_pose_gallery: "packs.type.ai_pose_gallery",
+  handraw_style: "packs.type.handraw_style",
+  generic_folder: "packs.type.generic_folder",
 };
 
 export function PacksView() {
+  const { locale, t } = useI18n();
   const { settings, updateSettings, setActiveTab } = useSettingsStore();
   const { injectPackItem } = useStudioStore();
   const {
@@ -106,8 +108,8 @@ export function PacksView() {
       <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] p-4">
           <div>
-            <h2 className="text-sm font-semibold">外挂素材包</h2>
-            <p className="text-[11px] text-[var(--text-muted)]">零拷贝挂载本地参考图目录</p>
+            <h2 className="text-sm font-semibold">{t("packs.sidebar.title")}</h2>
+            <p className="text-[11px] text-[var(--text-muted)]">{t("packs.sidebar.subtitle")}</p>
           </div>
           <Button
             size="sm"
@@ -116,14 +118,14 @@ export function PacksView() {
             onClick={() => void handleMountFolder()}
           >
             <FolderPlus className="h-3.5 w-3.5" />
-            挂载
+            {t("packs.sidebar.mount")}
           </Button>
         </div>
 
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
           <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <Shield className="h-3.5 w-3.5" />
-            SFW 安全过滤
+            {t("packs.sidebar.sfwFilter")}
           </span>
           <Switch
             checked={settings.sfw_only}
@@ -141,7 +143,7 @@ export function PacksView() {
                 : "border-transparent hover:bg-[var(--bg-hover)]"
             }`}
           >
-            全部已挂载素材
+            {t("packs.sidebar.allMounted")}
           </button>
 
           {packs.map((pack) => (
@@ -158,9 +160,13 @@ export function PacksView() {
                 <div className="min-w-0">
                   <div className="truncate text-xs font-medium">{pack.name}</div>
                   <div className="mt-1 flex items-center gap-1.5">
-                    <Badge>{PACK_TYPE_LABELS[pack.pack_type] || pack.pack_type}</Badge>
+                    <Badge>
+                      {PACK_TYPE_KEYS[pack.pack_type]
+                        ? t(PACK_TYPE_KEYS[pack.pack_type])
+                        : pack.pack_type}
+                    </Badge>
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      {pack.item_count} 条
+                      {t("packs.sidebar.itemCount", { count: pack.item_count })}
                     </span>
                   </div>
                 </div>
@@ -169,7 +175,7 @@ export function PacksView() {
                     size="icon"
                     variant="ghost"
                     className="h-6 w-6"
-                    title="重新扫描"
+                    title={t("packs.sidebar.rescanTitle")}
                     onClick={() => void rescanPack(pack.id)}
                   >
                     <RefreshCw className="h-3 w-3" />
@@ -178,7 +184,7 @@ export function PacksView() {
                     size="icon"
                     variant="ghost"
                     className="h-6 w-6 text-[var(--status-danger)]"
-                    title="卸载素材包"
+                    title={t("packs.sidebar.unmountTitle")}
                     onClick={() => void unmountPack(pack.id)}
                   >
                     <Trash2 className="h-3 w-3" />
@@ -198,10 +204,10 @@ export function PacksView() {
             variant="secondary"
             className="w-full"
             onClick={() => setSpecOpen(true)}
-            title="查看并复制外挂素材包标准规范（适合发给协作者或 AI Agent）"
+            title={t("packs.sidebar.specTitle")}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            素材包制作规范
+            {t("packs.sidebar.specBtn")}
           </Button>
         </div>
       </aside>
@@ -215,7 +221,7 @@ export function PacksView() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="全文检索：姿势名称、服装标签、画风关键词..."
+              placeholder={t("packs.filter.searchPlaceholder")}
               className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
             />
           </div>
@@ -226,13 +232,13 @@ export function PacksView() {
               onValueChange={(v) => setSelectedRole(v === "__all" ? null : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="角色筛选" />
+                <SelectValue placeholder={t("packs.filter.rolePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all">全部角色</SelectItem>
+                <SelectItem value="__all">{t("packs.filter.allRoles")}</SelectItem>
                 {facets.roles.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {formatPackRole(r)}
+                    {formatPackRole(r, locale)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -245,10 +251,10 @@ export function PacksView() {
               onValueChange={(v) => setSelectedCategory(v === "__all" ? null : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="分类筛选" />
+                <SelectValue placeholder={t("packs.filter.categoryPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all">全部分类</SelectItem>
+                <SelectItem value="__all">{t("packs.filter.allCategories")}</SelectItem>
                 {facets.categories.map((c) => (
                   <SelectItem key={c} value={c}>
                     {c}
@@ -259,25 +265,23 @@ export function PacksView() {
           </div>
 
           <span className="min-w-[78px] text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-muted)]">
-            共 {total} 条
+            {t("packs.filter.totalCount", { count: total })}
           </span>
         </div>
 
         {packs.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-              支持挂载带标准清单{" "}
-              <code className="rounded bg-[var(--bg-elevated)] px-1 py-0.5">kadro-pack.json</code>{" "}
-              的素材包，或直接选择任意本地图片文件夹。原图零拷贝留在本地，秒级建立 FTS5 全文索引。
+              {t("packs.empty.noPacksDesc")}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button variant="primary" onClick={() => void handleMountFolder()}>
                 <FolderPlus className="h-4 w-4" />
-                选择本地文件夹挂载
+                {t("packs.empty.chooseFolder")}
               </Button>
               <Button variant="secondary" onClick={() => setSpecOpen(true)}>
                 <BookOpen className="h-4 w-4" />
-                查看制作规范
+                {t("packs.empty.viewSpec")}
               </Button>
             </div>
           </div>
@@ -285,7 +289,7 @@ export function PacksView() {
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
             {items.length === 0 && !loading ? (
               <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
-                暂无匹配素材
+                {t("packs.empty.noMatch")}
               </div>
             ) : (
               <>
@@ -313,7 +317,7 @@ export function PacksView() {
                             }
                           }}
                           className="relative w-full cursor-pointer bg-[var(--bg-canvas)] text-left"
-                          title="点击查看完整参数与大图"
+                          title={t("packs.card.previewTitle")}
                         >
                           {item.image_rel_path ? (
                             <img
@@ -329,16 +333,16 @@ export function PacksView() {
                             </div>
                           )}
                           <Badge className="absolute left-2 top-2 border-transparent bg-black/75 text-white">
-                            {formatPackRole(item.role)}
+                            {formatPackRole(item.role, locale)}
                           </Badge>
                           {item.aux_images.length > 0 ? (
                             <Badge className="absolute bottom-2 left-2 border-transparent bg-black/70 text-[10px] text-white/90">
-                              +{item.aux_images.length} 附图
+                              {t("packs.card.auxCount", { count: item.aux_images.length })}
                             </Badge>
                           ) : null}
                           <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
                             <Eye className="h-3 w-3" />
-                            详情
+                            {t("packs.card.details")}
                           </span>
                         </div>
 
@@ -349,7 +353,7 @@ export function PacksView() {
                                 {item.title}
                               </div>
                               <div className="truncate text-[11px] text-[var(--text-muted)]">
-                                {item.category || "未分类"}
+                                {item.category || t("packs.card.uncategorized")}
                                 {item.subcategory ? ` · ${item.subcategory}` : ""}
                               </div>
                             </div>
@@ -362,7 +366,7 @@ export function PacksView() {
                               }}
                             >
                               <Plus className="h-3 w-3" />
-                              用图
+                              {t("packs.card.useImage")}
                             </Button>
                           </div>
 
@@ -374,7 +378,7 @@ export function PacksView() {
                                   type="button"
                                   onClick={() => setSearch(tag)}
                                   className="max-w-full truncate rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                                  title={`按「${tag}」筛选`}
+                                  title={t("packs.card.filterByTag", { tag })}
                                 >
                                   {tag}
                                 </button>
@@ -413,11 +417,16 @@ export function PacksView() {
                       disabled={loading}
                       onClick={() => void searchItems(items.length, true)}
                     >
-                      {loading ? "加载中..." : `加载更多 (已加载 ${items.length}/${total})`}
+                      {loading
+                        ? t("packs.pagination.loading")
+                        : t("packs.pagination.loadMore", {
+                            loaded: items.length,
+                            total,
+                          })}
                     </Button>
                   ) : items.length > 0 ? (
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      已加载全部 {total} 条
+                      {t("packs.pagination.allLoaded", { total })}
                     </span>
                   ) : null}
                 </div>
@@ -436,7 +445,7 @@ export function PacksView() {
           setActiveTab("studio");
         }}
         onSelectTag={(tag) => setSearch(tag)}
-        injectLabel="用图"
+        injectLabel={t("packs.card.useImage")}
       />
 
       <PackSpecDialog open={specOpen} onOpenChange={setSpecOpen} />

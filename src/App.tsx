@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { t, useI18n } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { api } from "@/lib/tauri-api";
 import { useGalleryStore } from "@/stores/galleryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -23,6 +25,7 @@ export function App() {
   const { activeTab, initialized, bootstrap, pushToast } = useSettingsStore();
   const { syncDefaultModels, handleStreamEvent, refreshJobs } = useStudioStore();
   const { loadGallery } = useGalleryStore();
+  const { t: translate } = useI18n();
   const [quitPrompt, setQuitPrompt] = useState<QuitPromptState | null>(null);
   const quitTimerRef = useRef<number | null>(null);
 
@@ -36,7 +39,9 @@ export function App() {
       if (info?.fallback_to_default) {
         pushToast(
           "error",
-          info.fallback_reason || "自定义存储目录不可用，已自动回退到默认数据目录",
+          info.fallback_reason
+            ? formatAppError(info.fallback_reason)
+            : t("toast.storageFallbackDefault"),
         );
       }
     })();
@@ -66,25 +71,35 @@ export function App() {
         void refreshJobs();
         if (ev.kind === "image_generation") {
           if (ev.status === "succeeded") {
-            pushToast("success", "图片生成完成，已保存至本地作品库");
+            pushToast("success", t("toast.imageGenSucceeded"));
             void loadGallery();
           } else if (ev.status === "failed") {
-            pushToast("error", `生图失败: ${ev.error || "未知错误"}`);
+            pushToast(
+              "error",
+              t("toast.imageGenFailed", {
+                error: ev.error ? formatAppError(ev.error) : t("toast.unknownError"),
+              }),
+            );
             void loadGallery();
           } else if (ev.status === "cancelled") {
-            pushToast("info", "生图任务已取消");
+            pushToast("info", t("toast.imageGenCancelled"));
             void loadGallery();
           }
         } else if (ev.kind === "series_batch") {
           if (ev.status !== "running") {
             useSeriesStore.getState().setBatchJobFinished(ev.job_id);
             if (ev.status === "succeeded") {
-              pushToast("success", "套图批量生成已完成");
+              pushToast("success", t("toast.seriesBatchSucceeded"));
               void loadGallery();
             } else if (ev.status === "failed") {
-              pushToast("error", `套图批量生成异常: ${ev.error || "未知错误"}`);
+              pushToast(
+                "error",
+                t("toast.seriesBatchFailed", {
+                  error: ev.error ? formatAppError(ev.error) : t("toast.unknownError"),
+                }),
+              );
             } else if (ev.status === "cancelled") {
-              pushToast("info", "套图批量生成已取消");
+              pushToast("info", t("toast.seriesBatchCancelled"));
             }
           }
         }
@@ -171,10 +186,10 @@ export function App() {
               ⌘Q
             </kbd>
             <div className="space-y-0.5">
-              <div className="font-medium">再次按下 ⌘Q 以退出 Kadro</div>
+              <div className="font-medium">{translate("quit.pressAgain")}</div>
               {quitPrompt.activeJobs > 0 && (
                 <div className="text-[11px] text-amber-300">
-                  当前有 {quitPrompt.activeJobs} 个后台任务运行中，退出将会中断
+                  {translate("quit.activeJobsWarning", { count: quitPrompt.activeJobs })}
                 </div>
               )}
             </div>
@@ -183,7 +198,7 @@ export function App() {
               onClick={() => void api.confirmQuitApp()}
               className="ml-1 rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[11px] text-white/90 transition-colors hover:bg-white/20 cursor-pointer"
             >
-              立即退出
+              {translate("quit.quitNow")}
             </button>
           </div>
           <div className="h-0.5 w-full bg-white/10">

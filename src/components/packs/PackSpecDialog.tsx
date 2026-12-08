@@ -1,8 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Check, Code2, Copy, FileJson, FileText } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import {
-  PACK_SPEC_JSON_EXAMPLE,
-  PACK_SPEC_MARKDOWN,
+  getPackSpecJsonExample,
+  getPackSpecMarkdown,
   parseMarkdownBlocks,
   type MarkdownBlock,
 } from "@/lib/packSpec";
@@ -60,11 +62,14 @@ function renderInlineMarkdown(text: string): ReactNode[] {
 }
 
 export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
+  const { locale, t } = useI18n();
   const { pushToast } = useSettingsStore();
   const [viewMode, setViewMode] = useState<"rendered" | "raw">("rendered");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const blocks = useMemo(() => parseMarkdownBlocks(PACK_SPEC_MARKDOWN), []);
+  const specMarkdown = useMemo(() => getPackSpecMarkdown(locale), [locale]);
+  const specJsonExample = useMemo(() => getPackSpecJsonExample(locale), [locale]);
+  const blocks = useMemo(() => parseMarkdownBlocks(specMarkdown), [specMarkdown]);
 
   const copyText = async (key: string, content: string, successMessage: string) => {
     try {
@@ -75,7 +80,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
         setCopiedKey((prev) => (prev === key ? null : prev));
       }, 1800);
     } catch (err) {
-      pushToast("error", `复制失败: ${String(err)}`);
+      pushToast("error", t("packs.spec.copyFailed", { error: formatAppError(err, locale) }));
     }
   };
 
@@ -201,7 +206,9 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
                   void copyText(
                     blockKey,
                     block.content,
-                    `已复制 ${block.lang ? block.lang.toUpperCase() : "代码"} 片段`,
+                    t("packs.spec.copiedSnippet", {
+                      lang: block.lang ? block.lang.toUpperCase() : t("packs.spec.codeFallbackLang"),
+                    }),
                   )
                 }
                 className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
@@ -209,12 +216,12 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
                 {copied ? (
                   <>
                     <Check className="h-3 w-3 text-[var(--status-success)]" />
-                    已复制
+                    {t("packs.spec.copiedCode")}
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    复制代码
+                    {t("packs.spec.copyCode")}
                   </>
                 )}
               </button>
@@ -234,11 +241,11 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
         <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 pr-12">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-[var(--text-primary)]" />
-            <DialogTitle className="text-base">外挂素材包制作规范</DialogTitle>
+            <DialogTitle className="text-base">{t("packs.spec.title")}</DialogTitle>
             <Badge>kadro-pack v1</Badge>
           </div>
           <DialogDescription>
-            可直接复制完整 Markdown 规范发给 AI Agent 或协作者，按标准结构生成并自检素材包。
+            {t("packs.spec.desc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -251,45 +258,45 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
               onClick={() =>
                 void copyText(
                   "full-spec",
-                  PACK_SPEC_MARKDOWN,
-                  "已复制完整规范文档（Markdown），可直接粘贴给其他 Agent",
+                  specMarkdown,
+                  t("packs.spec.copiedFullToast"),
                 )
               }
             >
               {copiedKey === "full-spec" ? (
                 <>
                   <Check className="h-3.5 w-3.5" />
-                  已复制完整规范
+                  {t("packs.spec.copiedFullBtn")}
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  复制完整规范
+                  {t("packs.spec.copyFullBtn")}
                 </>
               )}
             </Button>
 
-            {PACK_SPEC_JSON_EXAMPLE ? (
+            {specJsonExample ? (
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={() =>
                   void copyText(
                     "json-example",
-                    PACK_SPEC_JSON_EXAMPLE,
-                    "已复制 kadro-pack.json 示例模板",
+                    specJsonExample,
+                    t("packs.spec.copiedJsonToast"),
                   )
                 }
               >
                 {copiedKey === "json-example" ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-[var(--status-success)]" />
-                    已复制 JSON 示例
+                    {t("packs.spec.copiedJsonBtn")}
                   </>
                 ) : (
                   <>
                     <FileJson className="h-3.5 w-3.5" />
-                    复制 JSON 示例
+                    {t("packs.spec.copyJsonBtn")}
                   </>
                 )}
               </Button>
@@ -307,7 +314,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
               }`}
             >
               <FileText className="h-3 w-3" />
-              阅读视图
+              {t("packs.spec.viewRendered")}
             </button>
             <button
               type="button"
@@ -319,7 +326,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
               }`}
             >
               <Code2 className="h-3 w-3" />
-              Markdown 原文
+              {t("packs.spec.viewRaw")}
             </button>
           </div>
         </div>
@@ -328,7 +335,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
         <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-surface)] px-6 py-5">
           {viewMode === "raw" ? (
             <pre className="whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 font-mono text-[11px] leading-relaxed text-[var(--text-primary)] select-text">
-              {PACK_SPEC_MARKDOWN}
+              {specMarkdown}
             </pre>
           ) : (
             <div className="space-y-3 select-text">

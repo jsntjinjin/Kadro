@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { getLocale, setUiLanguage, t } from "@/i18n";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { api } from "@/lib/tauri-api";
 import type {
   AppSettings,
@@ -64,11 +66,14 @@ const DEFAULT_SETTINGS: AppSettings = {
   default_prompt_lang: "en",
   default_concurrency: 2,
   ui_font_size: "standard",
+  ui_language: "system",
 };
 
 function applyAppearance(settings: AppSettings) {
   document.documentElement.setAttribute("data-theme", settings.theme || "dark");
   document.documentElement.setAttribute("data-font-size", settings.ui_font_size || "standard");
+  const resolved = setUiLanguage(settings.ui_language || "system");
+  void api.syncUiLocale(resolved).catch(() => {});
 }
 
 function resolveValidDefaultPatch(
@@ -160,7 +165,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       });
     } catch (err) {
       set({ loading: false });
-      get().pushToast("error", `初始化失败: ${String(err)}`);
+      get().pushToast(
+        "error",
+        t("toast.initFailed", { error: formatAppError(err, getLocale()) }),
+      );
     }
   },
 

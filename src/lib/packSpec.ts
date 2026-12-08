@@ -1,6 +1,9 @@
-import packSpecMarkdownRaw from "../../docs/EXTERNAL_PACK_SPEC.md?raw";
+import packSpecMarkdownZhRaw from "../../docs/EXTERNAL_PACK_SPEC.md?raw";
+import packSpecMarkdownEnRaw from "../../docs/EXTERNAL_PACK_SPEC.en.md?raw";
+import type { ResolvedLocale } from "@/types";
 
-export const PACK_SPEC_MARKDOWN = packSpecMarkdownRaw.trim();
+export const PACK_SPEC_MARKDOWN = packSpecMarkdownZhRaw.trim();
+export const PACK_SPEC_MARKDOWN_EN = packSpecMarkdownEnRaw.trim();
 
 export type MarkdownBlock =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
@@ -19,6 +22,15 @@ export function extractFirstCodeBlock(markdown: string, lang: string): string | 
 }
 
 export const PACK_SPEC_JSON_EXAMPLE = extractFirstCodeBlock(PACK_SPEC_MARKDOWN, "json") ?? "";
+export const PACK_SPEC_JSON_EXAMPLE_EN = extractFirstCodeBlock(PACK_SPEC_MARKDOWN_EN, "json") ?? "";
+
+export function getPackSpecMarkdown(locale: ResolvedLocale): string {
+  return locale === "en" ? PACK_SPEC_MARKDOWN_EN : PACK_SPEC_MARKDOWN;
+}
+
+export function getPackSpecJsonExample(locale: ResolvedLocale): string {
+  return locale === "en" ? PACK_SPEC_JSON_EXAMPLE_EN : PACK_SPEC_JSON_EXAMPLE;
+}
 
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");

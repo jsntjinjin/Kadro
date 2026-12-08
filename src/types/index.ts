@@ -102,6 +102,8 @@ export interface RecipeBlockPresetInput {
 }
 
 export type UiFontSize = "compact" | "standard" | "comfortable";
+export type UiLanguage = "system" | "zh-CN" | "en";
+export type ResolvedLocale = "zh-CN" | "en";
 
 export interface AppSettings {
   default_prompt_model_id: string | null;
@@ -112,6 +114,7 @@ export interface AppSettings {
   default_prompt_lang: TargetLang;
   default_concurrency: number;
   ui_font_size: UiFontSize;
+  ui_language: UiLanguage;
 }
 
 export interface ReferenceImageSlot {

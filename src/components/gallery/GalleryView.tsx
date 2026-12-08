@@ -21,13 +21,19 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import {
+  getPageRoleLabel,
+  getReferenceRoleLabel,
+  localizeDefaultRefLabel,
+} from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import {
   buildGalleryModalSteps,
   groupGalleryEntries,
   type GalleryFilterType,
 } from "@/lib/gallery-grouping";
 import { dimensionsToWeight } from "@/lib/masonry";
-import { PAGE_ROLE_LABELS, REFERENCE_ROLE_LABELS } from "@/lib/presets";
 import {
   api,
   referenceSlotImageUrl,
@@ -66,18 +72,20 @@ function ReferenceImagesSection({
   refs: ScopedReferenceSlot[];
   onPreview: (url: string, label: string) => void;
 }) {
+  const { locale, t } = useI18n();
   if (refs.length === 0) return null;
 
   return (
     <div>
       <div className="mb-1.5 text-[11px] font-medium text-[var(--text-muted)]">
-        参考图 ({refs.length})
+        {t("gallery.refs.title", { count: refs.length })}
       </div>
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
         {refs.map(({ slot, scope }, idx) => {
           const thumbUrl = referenceSlotThumbUrl(slot);
           const fullUrl = referenceSlotImageUrl(slot);
-          const roleLabel = REFERENCE_ROLE_LABELS[slot.role] || slot.role;
+          const roleLabel = getReferenceRoleLabel(slot.role, locale);
+          const slotLabel = localizeDefaultRefLabel(slot.label, locale) || t("common.referenceImage");
           return (
             <div
               key={`${slot.id}-${idx}`}
@@ -85,13 +93,13 @@ function ReferenceImagesSection({
             >
               <button
                 type="button"
-                onClick={() => onPreview(fullUrl, slot.label || roleLabel)}
+                onClick={() => onPreview(fullUrl, slot.label ? slotLabel : roleLabel)}
                 className="h-11 w-11 shrink-0 overflow-hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] cursor-zoom-in"
-                title="点击放大查看参考图"
+                title={t("gallery.refs.zoomTitle")}
               >
                 <img
                   src={thumbUrl}
-                  alt={slot.label || roleLabel}
+                  alt={slotLabel || roleLabel}
                   className="h-full w-full object-cover"
                 />
               </button>
@@ -101,7 +109,7 @@ function ReferenceImagesSection({
                   {scope && <Badge>{scope}</Badge>}
                 </div>
                 <div className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">
-                  {slot.label || "参考图"}
+                  {slotLabel}
                 </div>
               </div>
             </div>
@@ -113,6 +121,7 @@ function ReferenceImagesSection({
 }
 
 export function GalleryView() {
+  const { locale, t } = useI18n();
   const {
     items,
     seriesList,
@@ -377,7 +386,7 @@ export function GalleryView() {
       const summary = await api.getSeriesDeleteSummary(seriesId);
       setPendingSeriesDelete(summary);
     } catch (err) {
-      pushToast("error", `获取套图信息失败: ${String(err)}`);
+      pushToast("error", t("gallery.toast.getSeriesFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -389,7 +398,7 @@ export function GalleryView() {
     });
     if (!target) return;
     await api.exportAsset(assetId, target);
-    pushToast("success", "原图已导出");
+    pushToast("success", t("gallery.toast.exported"));
   };
 
   const handleExportSeries = async (seriesId: string) => {
@@ -397,9 +406,9 @@ export function GalleryView() {
     if (typeof dir !== "string" || !dir.trim()) return;
     try {
       const count = await api.exportSeriesFolder(seriesId, dir);
-      pushToast("success", `已导出整套 ${count} 张原图`);
+      pushToast("success", t("gallery.toast.exportedSeries", { count }));
     } catch (err) {
-      pushToast("error", `导出失败: ${String(err)}`);
+      pushToast("error", t("gallery.toast.exportFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -412,9 +421,9 @@ export function GalleryView() {
   const handleCopy = async (assetId: string) => {
     try {
       await api.copyAssetToClipboard(assetId);
-      pushToast("success", "图片已复制到剪贴板");
+      pushToast("success", t("gallery.toast.copied"));
     } catch (err) {
-      pushToast("error", `复制失败: ${String(err)}`);
+      pushToast("error", t("gallery.toast.copyFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -426,12 +435,12 @@ export function GalleryView() {
       local_path: filePath,
       pack_id: null,
       pack_item_id: itemId,
-      label: title.slice(0, 18) || "作品参考",
+      label: title.slice(0, 18) || t("studio.recent.artworkRefFallback"),
     };
     addReferenceSlot(slot);
     closeInspector();
     setActiveTab("studio");
-    pushToast("success", "已将该成品加入创作台参考图槽位");
+    pushToast("success", t("gallery.toast.addedRef"));
   };
 
   const handleRemixAndClose = (generation: GenerationRecord) => {
@@ -471,14 +480,14 @@ export function GalleryView() {
     const globalRefs = draftSeriesProject
       ? parseJsonSafe<ReferenceImageSlot[]>(draftSeriesProject.global_refs_json, []).map((slot) => ({
           slot,
-          scope: "全局",
+          scope: t("gallery.refs.scopeGlobal"),
         }))
       : [];
     const pageRefs = parseJsonSafe<ReferenceImageSlot[]>(draftPageToShow.page_refs_json, []).map(
-      (slot) => ({ slot, scope: "本页" }),
+      (slot) => ({ slot, scope: t("gallery.refs.scopePage") }),
     );
     return [...globalRefs, ...pageRefs];
-  }, [draftPageToShow, draftSeriesProject]);
+  }, [draftPageToShow, draftSeriesProject, t]);
 
   const draftGenerationRefs: ScopedReferenceSlot[] = useMemo(() => {
     if (!activeDraftGeneration) return [];
@@ -640,7 +649,7 @@ export function GalleryView() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索想法、Prompt、模型或套图名称..."
+              placeholder={t("gallery.toolbar.searchPlaceholder")}
               className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
             />
           </div>
@@ -649,9 +658,9 @@ export function GalleryView() {
             <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
               {(
                 [
-                  { id: "all", label: "全部" },
-                  { id: "single", label: "单图" },
-                  { id: "series", label: "套图" },
+                  { id: "all", label: t("gallery.toolbar.filterAll") },
+                  { id: "single", label: t("gallery.toolbar.filterSingle") },
+                  { id: "series", label: t("gallery.toolbar.filterSeries") },
                 ] as Array<{ id: GalleryFilterType; label: string }>
               ).map((tab) => (
                 <button
@@ -673,19 +682,19 @@ export function GalleryView() {
             <Button
               size="sm"
               variant={stackSeries ? "primary" : "secondary"}
-              className="min-w-[106px]"
+              className="min-w-[106px] whitespace-nowrap"
               onClick={() => setStackSeries(!stackSeries)}
-              title="切换套图堆叠显示或平铺展开全部单图"
+              title={t("gallery.toolbar.stackToggleTitle")}
             >
               {stackSeries ? (
                 <>
                   <Layers className="h-3.5 w-3.5" />
-                  按套图堆叠
+                  {t("gallery.toolbar.stackSeries")}
                 </>
               ) : (
                 <>
                   <LayoutGrid className="h-3.5 w-3.5" />
-                  展开单图
+                  {t("gallery.toolbar.expandSingles")}
                 </>
               )}
             </Button>
@@ -696,11 +705,11 @@ export function GalleryView() {
               onClick={() => setFavoritesOnly(!favoritesOnly)}
             >
               <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
-              仅看收藏
+              {t("gallery.toolbar.favoritesOnly")}
             </Button>
 
             <span className="min-w-[116px] text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-muted)]">
-              {entries.length} 项 · {items.length} 张图
+              {t("gallery.toolbar.counts", { entries: entries.length, images: items.length })}
             </span>
           </div>
         </div>
@@ -708,7 +717,7 @@ export function GalleryView() {
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
           {entries.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
-              <p>作品库暂无匹配记录</p>
+              <p>{t("gallery.empty")}</p>
             </div>
           ) : (
             <MasonryGrid
@@ -735,10 +744,13 @@ export function GalleryView() {
                   const totalPages = entry.pages.length || entry.items.length;
                   const badgeLabel =
                     entry.generatedCount === 0
-                      ? `套图 · 0/${totalPages} 待生成`
+                      ? t("gallery.card.stackBadgePending", { total: totalPages })
                       : entry.generatedCount < totalPages
-                        ? `套图 · ${entry.generatedCount}/${totalPages} 已出图`
-                        : `套图 · ${entry.items.length} 张`;
+                        ? t("gallery.card.stackBadgePartial", {
+                            done: entry.generatedCount,
+                            total: totalPages,
+                          })
+                        : t("gallery.card.stackBadgeFull", { count: entry.items.length });
 
                   return (
                     <div
@@ -800,7 +812,7 @@ export function GalleryView() {
                                   openLightbox(entry.items, 0);
                                 }}
                                 className="rounded bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
-                                title="套图幻灯片浏览"
+                                title={t("gallery.card.slideshowTitle")}
                               >
                                 <Maximize2 className="h-3.5 w-3.5" />
                               </button>
@@ -812,7 +824,7 @@ export function GalleryView() {
                                 void handleRequestDeleteSeries(entry.seriesId);
                               }}
                               className="rounded bg-black/75 p-1 text-white hover:bg-[var(--status-danger)] cursor-pointer"
-                              title="删除整套"
+                              title={t("gallery.card.deleteSeriesTitle")}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -825,9 +837,9 @@ export function GalleryView() {
                           </p>
                           <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                             <span className="truncate">
-                              {entry.coverItem?.generation.image_model_id || "未生成成图"}
+                              {entry.coverItem?.generation.image_model_id || t("gallery.card.noImageYet")}
                             </span>
-                            <span>{formatTimestamp(entry.latestCreatedAt)}</span>
+                            <span>{formatTimestamp(entry.latestCreatedAt, locale)}</span>
                           </div>
                         </div>
                       </div>
@@ -857,7 +869,7 @@ export function GalleryView() {
                           <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
                         ) : (
                           <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
-                            待生成
+                            {t("gallery.card.pending")}
                           </span>
                         )}
                         <p className="line-clamp-2 text-[11px] text-[var(--text-muted)]">
@@ -872,8 +884,8 @@ export function GalleryView() {
                           {entry.page.title}
                         </p>
                         <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-                          <span>{PAGE_ROLE_LABELS[entry.page.page_role] || entry.page.page_role}</span>
-                          <span>{formatTimestamp(entry.latestCreatedAt)}</span>
+                          <span>{getPageRoleLabel(entry.page.page_role, locale)}</span>
+                          <span>{formatTimestamp(entry.latestCreatedAt, locale)}</span>
                         </div>
                       </div>
                     </div>
@@ -904,11 +916,13 @@ export function GalleryView() {
                           <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
                         ) : (
                           <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
-                            {gen.status === "failed" ? "上次失败 · 待生成" : "待生成"}
+                            {gen.status === "failed"
+                              ? t("gallery.card.prevFailed")
+                              : t("gallery.card.pending")}
                           </span>
                         )}
                         <p className="line-clamp-3 text-[11px] text-[var(--text-muted)]">
-                          {gen.raw_prompt || gen.refined_prompt || "未命名配方"}
+                          {gen.raw_prompt || gen.refined_prompt || t("gallery.card.unnamedRecipe")}
                         </p>
                         {!isRunning && (
                           <button
@@ -920,17 +934,19 @@ export function GalleryView() {
                             className="mt-1 inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                           >
                             <Play className="h-3 w-3" />
-                            立即生成
+                            {t("gallery.card.generateNow")}
                           </button>
                         )}
                       </div>
                       <div className="p-2.5">
                         <p className="line-clamp-2 text-xs leading-snug text-[var(--text-primary)]">
-                          {gen.raw_prompt || gen.refined_prompt || "单图待生成配方"}
+                          {gen.raw_prompt ||
+                            gen.refined_prompt ||
+                            t("gallery.card.singleDraftTitle")}
                         </p>
                         <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                           <span className="truncate">{gen.image_model_id}</span>
-                          <span>{formatTimestamp(gen.created_at)}</span>
+                          <span>{formatTimestamp(gen.created_at, locale)}</span>
                         </div>
                       </div>
                     </div>
@@ -968,7 +984,9 @@ export function GalleryView() {
                       />
                       {item.series_id && (
                         <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white">
-                          套图 #{(item.series_page_index ?? 0) + 1}
+                          {t("gallery.card.seriesPageTag", {
+                            num: (item.series_page_index ?? 0) + 1,
+                          })}
                         </span>
                       )}
                       <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
@@ -979,7 +997,7 @@ export function GalleryView() {
                             openLightbox([item], 0);
                           }}
                           className="rounded bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
-                          title="大图灯箱"
+                          title={t("gallery.card.lightboxTitle")}
                         >
                           <Maximize2 className="h-3.5 w-3.5" />
                         </button>
@@ -990,7 +1008,7 @@ export function GalleryView() {
                             setPendingDeleteItem(item);
                           }}
                           className="rounded bg-black/75 p-1 text-white hover:bg-[var(--status-danger)] cursor-pointer"
-                          title="删除图片"
+                          title={t("gallery.card.deleteImageTitle")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1017,7 +1035,7 @@ export function GalleryView() {
                       </p>
                       <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                         <span className="truncate">{item.generation.image_model_id}</span>
-                        <span>{formatTimestamp(item.asset.created_at)}</span>
+                        <span>{formatTimestamp(item.asset.created_at, locale)}</span>
                       </div>
                     </div>
                   </div>
@@ -1042,11 +1060,16 @@ export function GalleryView() {
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{activeStack.seriesTitle}</div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    套图 · 已出图 {activeStack.generatedCount}/
-                    {activeStack.pages.length || activeStack.items.length} 页 · 共{" "}
-                    {activeStack.items.length} 张历史
+                    {t("gallery.modal.stackMeta", {
+                      done: activeStack.generatedCount,
+                      total: activeStack.pages.length || activeStack.items.length,
+                      takes: activeStack.items.length,
+                    })}
                     {modalNavSteps.length > 1 && modalNavIndex >= 0
-                      ? ` · 总览 ${modalNavIndex + 1} / ${modalNavSteps.length}`
+                      ? t("gallery.modal.overviewPos", {
+                          index: modalNavIndex + 1,
+                          total: modalNavSteps.length,
+                        })
                       : ""}
                   </div>
                 </div>
@@ -1058,7 +1081,7 @@ export function GalleryView() {
                     onClick={() => void handleExportSeries(activeStack.seriesId)}
                   >
                     <Download className="h-3 w-3" />
-                    导出整套
+                    {t("gallery.modal.exportSeries")}
                   </Button>
                   <Button
                     size="sm"
@@ -1066,7 +1089,7 @@ export function GalleryView() {
                     onClick={() => void handleOpenInSeries(activeStack.seriesId)}
                   >
                     <ExternalLink className="h-3 w-3" />
-                    在套图打开
+                    {t("gallery.modal.openInSeries")}
                   </Button>
                 </div>
               </div>
@@ -1104,7 +1127,7 @@ export function GalleryView() {
                             />
                           ) : (
                             <span className="px-1 text-center text-[9px] text-[var(--text-muted)]">
-                              待生成
+                              {t("gallery.card.pending")}
                             </span>
                           )}
                           <span className="absolute bottom-0 right-0 bg-black/75 px-1 text-[9px] text-white">
@@ -1150,10 +1173,10 @@ export function GalleryView() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold">
                   {draftPageToShow
-                    ? "套图待生成页面"
+                    ? t("gallery.modal.titleSeriesDraft")
                     : activeDraftGeneration
-                      ? "单图待生成配方"
-                      : "作品配方详情"}
+                      ? t("gallery.modal.titleSingleDraft")
+                      : t("gallery.modal.titleDetail")}
                 </span>
                 {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
                   <span className="text-xs text-[var(--text-muted)]">
@@ -1171,7 +1194,7 @@ export function GalleryView() {
                     }
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    所属套图
+                    {t("gallery.modal.belongingSeries")}
                   </Button>
                 )}
                 {inspectedItem && (
@@ -1183,7 +1206,9 @@ export function GalleryView() {
                     <Heart
                       className={`h-3.5 w-3.5 ${inspectedItem.asset.is_favorite ? "fill-current" : ""}`}
                     />
-                    {inspectedItem.asset.is_favorite ? "已收藏" : "收藏"}
+                    {inspectedItem.asset.is_favorite
+                      ? t("gallery.modal.favorited")
+                      : t("gallery.modal.favorite")}
                   </Button>
                 )}
                 {(inspectedItem || activeDraftGeneration) && (
@@ -1197,7 +1222,7 @@ export function GalleryView() {
                     }
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    一键复刻配方
+                    {t("gallery.modal.remixRecipe")}
                   </Button>
                 )}
               </div>
@@ -1213,7 +1238,7 @@ export function GalleryView() {
                     <button
                       type="button"
                       onClick={() => stepModalItem(-1)}
-                      title="上一张 (←)"
+                      title={t("gallery.modal.prevItem")}
                       className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -1233,7 +1258,7 @@ export function GalleryView() {
                         openLightbox([inspectedItem], 0);
                       }
                     }}
-                    title="点击进入全屏灯箱"
+                    title={t("gallery.modal.zoomLightbox")}
                     className="max-h-full max-w-full cursor-zoom-in rounded object-contain"
                   />
 
@@ -1241,7 +1266,7 @@ export function GalleryView() {
                     <button
                       type="button"
                       onClick={() => stepModalItem(1)}
-                      title="下一张 (→)"
+                      title={t("gallery.modal.nextItem")}
                       className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <ChevronRight className="h-4 w-4" />
@@ -1255,7 +1280,9 @@ export function GalleryView() {
                     <div className="mb-2 flex items-center justify-between text-[11px]">
                       <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
                         <History className="h-3.5 w-3.5" />
-                        该页历史版本 ({activeStackPage.history_assets.length})
+                        {t("gallery.modal.pageVersions", {
+                          count: activeStackPage.history_assets.length,
+                        })}
                       </span>
                       {inspectedItem.asset.id !== activeStackPage.asset_id && (
                         <Button
@@ -1269,12 +1296,12 @@ export function GalleryView() {
                                 inspectedItem.asset.id,
                               );
                               await loadGallery();
-                              pushToast("success", "已将该版本设为该页当前选用图");
+                              pushToast("success", t("gallery.toast.setActiveTake"));
                             })()
                           }
                         >
                           <Check className="h-3 w-3" />
-                          设为当前选用
+                          {t("gallery.modal.setActiveTake")}
                         </Button>
                       )}
                     </div>
@@ -1308,7 +1335,7 @@ export function GalleryView() {
                             </span>
                             {isActiveTake && (
                               <span className="absolute right-0 top-0 bg-[var(--cta-bg)] px-1 text-[8px] font-semibold text-[var(--cta-text)]">
-                                选用
+                                {t("gallery.modal.activeTakeTag")}
                               </span>
                             )}
                           </button>
@@ -1349,41 +1376,45 @@ export function GalleryView() {
 
                   <div>
                     <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                      原始想法
+                      {t("gallery.modal.rawIdea")}
                     </div>
                     <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 leading-relaxed">
-                      {inspectedItem.generation.raw_prompt || "（无）"}
+                      {inspectedItem.generation.raw_prompt || t("gallery.modal.noneValue")}
                     </div>
                   </div>
 
                   <div>
                     <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                      完善后生图 Prompt
+                      {t("gallery.modal.refinedPrompt")}
                     </div>
                     <div className="max-h-40 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                      {inspectedItem.generation.refined_prompt || "（直接使用原始想法）"}
+                      {inspectedItem.generation.refined_prompt || t("gallery.modal.usedRawDirectly")}
                     </div>
                   </div>
 
                   {inspectedTurns.length > 0 && (
                     <details className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
                       <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--text-secondary)]">
-                        本作品多轮微调记录（{Math.ceil(inspectedTurns.length / 2)} 轮）
+                        {t("gallery.modal.polishTurns", {
+                          rounds: Math.ceil(inspectedTurns.length / 2),
+                        })}
                       </summary>
                       <div className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1">
-                        {inspectedTurns.map((t, idx) => (
+                        {inspectedTurns.map((turn, idx) => (
                           <div
-                            key={`${t.created_at}-${idx}`}
+                            key={`${turn.created_at}-${idx}`}
                             className={
-                              t.role === "user"
+                              turn.role === "user"
                                 ? "rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[11px]"
                                 : "rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]"
                             }
                           >
                             <div className="mb-0.5 text-[10px] text-[var(--text-muted)]">
-                              {t.role === "user" ? "你的指令" : "AI 输出"}
+                              {turn.role === "user"
+                                ? t("gallery.modal.turnUser")
+                                : t("gallery.modal.turnAssistant")}
                             </div>
-                            <div className="whitespace-pre-wrap">{t.content}</div>
+                            <div className="whitespace-pre-wrap">{turn.content}</div>
                           </div>
                         ))}
                       </div>
@@ -1394,7 +1425,7 @@ export function GalleryView() {
                     <div>
                       <div className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                         <GitBranch className="h-3 w-3" />
-                        复刻来源
+                        {t("gallery.modal.remixSource")}
                       </div>
                       {parentLineageItem ? (
                         <button
@@ -1411,16 +1442,17 @@ export function GalleryView() {
                             <div className="truncate text-[11px] font-medium text-[var(--text-primary)]">
                               {parentLineageItem.generation.raw_prompt ||
                                 parentLineageItem.generation.refined_prompt ||
-                                "查看原作品"}
+                                t("gallery.modal.viewOriginal")}
                             </div>
                             <div className="mt-0.5 text-[10px] text-[var(--text-muted)]">
-                              {formatTimestamp(parentLineageItem.asset.created_at)} · 点击查看原图
+                              {formatTimestamp(parentLineageItem.asset.created_at, locale)} ·{" "}
+                              {t("gallery.modal.clickToOpenOriginal")}
                             </div>
                           </div>
                         </button>
                       ) : (
                         <div className="rounded-md border border-dashed border-[var(--border-subtle)] px-2.5 py-2 text-[11px] text-[var(--text-muted)]">
-                          原作品已删除或未在当前筛选结果中
+                          {t("gallery.modal.originalUnavailable")}
                         </div>
                       )}
                     </div>
@@ -1430,7 +1462,7 @@ export function GalleryView() {
                     <div>
                       <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
                         <GitBranch className="h-3 w-3" />
-                        衍生作品（{derivedLineageItems.length}）
+                        {t("gallery.modal.derived", { count: derivedLineageItems.length })}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {derivedLineageItems.map((child) => (
@@ -1454,7 +1486,7 @@ export function GalleryView() {
 
                   <div>
                     <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                      生成参数
+                      {t("gallery.modal.params")}
                     </div>
                     <pre className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] text-[var(--text-secondary)]">
                       {JSON.stringify(
@@ -1473,7 +1505,7 @@ export function GalleryView() {
                     onClick={() => handleRemixAndClose(inspectedItem.generation)}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    复刻该页配方
+                    {t("gallery.modal.remixThis")}
                   </Button>
                   <Button
                     size="sm"
@@ -1487,7 +1519,7 @@ export function GalleryView() {
                     }
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    设为参考图
+                    {t("gallery.modal.useAsRef")}
                   </Button>
                   <Button
                     size="sm"
@@ -1495,7 +1527,7 @@ export function GalleryView() {
                     onClick={() => void handleCopy(inspectedItem.asset.id)}
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    复制图片
+                    {t("gallery.modal.copyImage")}
                   </Button>
                   <Button
                     size="sm"
@@ -1503,7 +1535,7 @@ export function GalleryView() {
                     onClick={() => void api.revealAssetInFolder(inspectedItem.asset.id)}
                   >
                     <FolderOpen className="h-3.5 w-3.5" />
-                    打开位置
+                    {t("gallery.modal.revealFolder")}
                   </Button>
                   <Button
                     size="sm"
@@ -1513,7 +1545,7 @@ export function GalleryView() {
                     }
                   >
                     <Download className="h-3.5 w-3.5" />
-                    导出原图
+                    {t("gallery.modal.exportOriginal")}
                   </Button>
                   <Button
                     size="sm"
@@ -1521,7 +1553,7 @@ export function GalleryView() {
                     onClick={() => setPendingDeleteItem(inspectedItem)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    删除该图
+                    {t("gallery.modal.deleteImage")}
                   </Button>
                 </div>
               </div>
@@ -1534,7 +1566,7 @@ export function GalleryView() {
                     <button
                       type="button"
                       onClick={() => stepModalItem(-1)}
-                      title="上一项 (←)"
+                      title={t("gallery.modal.prevEntry")}
                       className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -1543,22 +1575,26 @@ export function GalleryView() {
                   {draftPageToShow.status === "running" ? (
                     <>
                       <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
-                      <span className="text-[var(--text-secondary)]">正在生成该页...</span>
+                      <span className="text-[var(--text-secondary)]">
+                        {t("gallery.draftPage.generating")}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Badge>
                         #{draftPageToShow.page_index + 1}{" "}
-                        {PAGE_ROLE_LABELS[draftPageToShow.page_role] || draftPageToShow.page_role}
+                        {getPageRoleLabel(draftPageToShow.page_role, locale)}
                       </Badge>
-                      <span className="text-[var(--text-muted)]">该页面尚未生成图片</span>
+                      <span className="text-[var(--text-muted)]">
+                        {t("gallery.draftPage.noImage")}
+                      </span>
                     </>
                   )}
                   {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
                     <button
                       type="button"
                       onClick={() => stepModalItem(1)}
-                      title="下一项 (→)"
+                      title={t("gallery.modal.nextEntry")}
                       className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <ChevronRight className="h-4 w-4" />
@@ -1568,7 +1604,7 @@ export function GalleryView() {
 
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    页面标题
+                    {t("gallery.draftPage.titleLabel")}
                   </div>
                   <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
                     {draftPageToShow.title}
@@ -1578,7 +1614,7 @@ export function GalleryView() {
                 {draftPageToShow.copy_text && (
                   <div>
                     <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                      画面内文案
+                      {t("gallery.draftPage.copyLabel")}
                     </div>
                     <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
                       {draftPageToShow.copy_text}
@@ -1593,10 +1629,10 @@ export function GalleryView() {
 
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    规划 Prompt
+                    {t("gallery.draftPage.promptLabel")}
                   </div>
                   <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                    {draftPageToShow.prompt || "（尚未填写场景 Prompt）"}
+                    {draftPageToShow.prompt || t("gallery.draftPage.noPrompt")}
                   </div>
                 </div>
               </div>
@@ -1610,7 +1646,7 @@ export function GalleryView() {
                   onClick={() => void handleGenerateDraftPage(draftPageToShow.id, draftSeriesId)}
                 >
                   <Play className="h-4 w-4" />
-                  立即生成该页
+                  {t("gallery.draftPage.generateBtn")}
                 </Button>
               </div>
             </div>
@@ -1622,7 +1658,7 @@ export function GalleryView() {
                     <button
                       type="button"
                       onClick={() => stepModalItem(-1)}
-                      title="上一项 (←)"
+                      title={t("gallery.modal.prevEntry")}
                       className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -1631,19 +1667,23 @@ export function GalleryView() {
                   {activeDraftGeneration.status === "running" ? (
                     <>
                       <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
-                      <span className="text-[var(--text-secondary)]">正在生成图片...</span>
+                      <span className="text-[var(--text-secondary)]">
+                        {t("gallery.draftGen.generating")}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Badge variant={activeDraftGeneration.status === "failed" ? "danger" : "neutral"}>
-                        {activeDraftGeneration.status === "failed" ? "生成失败" : "待生成"}
+                        {activeDraftGeneration.status === "failed"
+                          ? t("gallery.draftGen.failed")
+                          : t("gallery.draftGen.pending")}
                       </Badge>
                       <span className="text-[var(--text-muted)]">
-                        当前暂无图片，可直接按原配方立即生成
+                        {t("gallery.draftGen.hint")}
                       </span>
                       {activeDraftGeneration.error_message && (
                         <span className="line-clamp-2 text-[11px] text-[var(--status-danger)]">
-                          {activeDraftGeneration.error_message}
+                          {formatAppError(activeDraftGeneration.error_message, locale)}
                         </span>
                       )}
                     </>
@@ -1652,7 +1692,7 @@ export function GalleryView() {
                     <button
                       type="button"
                       onClick={() => stepModalItem(1)}
-                      title="下一项 (→)"
+                      title={t("gallery.modal.nextEntry")}
                       className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                     >
                       <ChevronRight className="h-4 w-4" />
@@ -1672,25 +1712,25 @@ export function GalleryView() {
 
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    原始想法
+                    {t("gallery.modal.rawIdea")}
                   </div>
                   <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 leading-relaxed">
-                    {activeDraftGeneration.raw_prompt || "（无）"}
+                    {activeDraftGeneration.raw_prompt || t("gallery.modal.noneValue")}
                   </div>
                 </div>
 
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    完善后生图 Prompt
+                    {t("gallery.modal.refinedPrompt")}
                   </div>
                   <div className="max-h-40 overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                    {activeDraftGeneration.refined_prompt || "（直接使用原始想法）"}
+                    {activeDraftGeneration.refined_prompt || t("gallery.modal.usedRawDirectly")}
                   </div>
                 </div>
 
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-                    生成参数
+                    {t("gallery.modal.params")}
                   </div>
                   <pre className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] text-[var(--text-secondary)]">
                     {JSON.stringify(
@@ -1710,7 +1750,7 @@ export function GalleryView() {
                   onClick={() => void regenerateGeneration(activeDraftGeneration.id)}
                 >
                   <Play className="h-3.5 w-3.5" />
-                  立即生成
+                  {t("gallery.card.generateNow")}
                 </Button>
                 <Button
                   size="sm"
@@ -1723,17 +1763,16 @@ export function GalleryView() {
                       title:
                         activeDraftGeneration.raw_prompt ||
                         activeDraftGeneration.refined_prompt ||
-                        "单图待生成配方",
+                        t("gallery.card.singleDraftTitle"),
                       subtitle: activeDraftGeneration.image_model_id,
-                      dialogTitle: "确认删除配方",
-                      dialogDescription:
-                        "将永久删除该待生成配方记录，之后无法再从此卡片直接重新生成。",
-                      confirmLabel: "确认删除配方",
+                      dialogTitle: t("gallery.draftGen.deleteRecipeTitle"),
+                      dialogDescription: t("gallery.draftGen.deleteRecipeDesc"),
+                      confirmLabel: t("gallery.draftGen.deleteRecipeConfirm"),
                     })
                   }
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  删除配方
+                  {t("gallery.draftGen.deleteRecipeBtn")}
                 </Button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2, Send, Square, Trash2 } from "lucide-react";
+import { useI18n } from "@/i18n";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
 import { Button } from "@/components/ui/Button";
@@ -11,14 +12,8 @@ import {
   SheetContent,
 } from "@/components/ui/Dialog";
 
-const QUICK_REVISIONS = [
-  "镜头拉远改为中景全身构图",
-  "顶部预留干净留白区域方便放海报标题",
-  "改为低角度仰拍，增强戏剧感",
-  "光影更柔和温暖，减弱对比度",
-];
-
 export function PolishDrawer() {
+  const { t } = useI18n();
   const {
     polishDrawerOpen,
     setPolishDrawerOpen,
@@ -38,6 +33,13 @@ export function PolishDrawer() {
   const isStreaming = Boolean(activeStreamId);
   const hasBasePrompt = Boolean(refinedPrompt.trim() || rawPrompt.trim());
 
+  const quickRevisions = [
+    t("studio.polish.quick1"),
+    t("studio.polish.quick2"),
+    t("studio.polish.quick3"),
+    t("studio.polish.quick4"),
+  ];
+
   useEffect(() => {
     if (hasBasePrompt && inlineHint) {
       setInlineHint(null);
@@ -55,9 +57,8 @@ export function PolishDrawer() {
     const q = (text ?? input).trim();
     if (!q || isStreaming) return;
     if (!hasBasePrompt) {
-      const msg = "请先在创作台输入「原始想法」或「生图 Prompt」，再进行多轮微调";
-      setInlineHint(msg);
-      pushToast("error", "请先在创作台输入「原始想法」或「生图 Prompt」");
+      setInlineHint(t("studio.polish.needBaseInline"));
+      pushToast("error", t("studio.toast.enterIdeaOrPrompt"));
       return;
     }
     setInlineHint(null);
@@ -79,16 +80,14 @@ export function PolishDrawer() {
     >
       <SheetContent>
         <DialogHeader className="border-b border-[var(--border-subtle)] p-4">
-          <DialogTitle>多轮对话微调 Prompt</DialogTitle>
-          <DialogDescription>
-            基于当前 Prompt 增量修订细节，修改结果会实时同步到主工作台。
-          </DialogDescription>
+          <DialogTitle>{t("studio.polish.title")}</DialogTitle>
+          <DialogDescription>{t("studio.polish.desc")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
             <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
-              当前工作台 Prompt
+              {t("studio.polish.currentLabel")}
             </div>
             {hasBasePrompt ? (
               <p className="max-h-32 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -96,18 +95,18 @@ export function PolishDrawer() {
               </p>
             ) : (
               <p className="text-xs leading-relaxed text-[var(--status-warning)]">
-                尚未填写原始想法或生图 Prompt，请先在创作台输入画面想法后再微调。
+                {t("studio.polish.missingBase")}
               </p>
             )}
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {QUICK_REVISIONS.map((preset) => (
+            {quickRevisions.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 disabled={isStreaming || !hasBasePrompt}
-                title={!hasBasePrompt ? "请先在创作台输入原始想法" : undefined}
+                title={!hasBasePrompt ? t("studio.polish.needBaseTitle") : undefined}
                 onClick={() => void handleSend(preset)}
                 className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -119,29 +118,29 @@ export function PolishDrawer() {
           <div ref={listRef} className="flex-1 space-y-2.5 overflow-y-auto pr-1">
             {polishTurns.length === 0 && !isStreaming ? (
               <p className="py-8 text-center text-xs text-[var(--text-muted)]">
-                发送一条修改要求开始微调，例如「把背景换成清晨薄雾森林」
+                {t("studio.polish.empty")}
               </p>
             ) : (
               <>
-                {polishTurns.map((t, i) => (
+                {polishTurns.map((turn, i) => (
                   <div
-                    key={`${t.created_at}-${i}`}
+                    key={`${turn.created_at}-${i}`}
                     className={
-                      t.role === "user"
+                      turn.role === "user"
                         ? "ml-6 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2.5 text-xs"
                         : "mr-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]"
                     }
                   >
                     <div className="mb-1 text-[10px] text-[var(--text-muted)]">
-                      {t.role === "user"
+                      {turn.role === "user"
                         ? i === 0
-                          ? "初始想法 / 指令"
-                          : "你的修改指令"
+                          ? t("studio.polish.roleInitUser")
+                          : t("studio.polish.roleNextUser")
                         : i === 1
-                          ? "AI 完善后 Prompt"
-                          : "更新后 Prompt"}
+                          ? t("studio.polish.roleInitAssistant")
+                          : t("studio.polish.roleNextAssistant")}
                     </div>
-                    <div className="whitespace-pre-wrap">{t.content}</div>
+                    <div className="whitespace-pre-wrap">{turn.content}</div>
                   </div>
                 ))}
 
@@ -149,10 +148,10 @@ export function PolishDrawer() {
                   <div className="mr-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
                     <div className="mb-1 inline-flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
                       <Loader2 className="h-3 w-3 animate-spin" />
-                      正在生成...
+                      {t("studio.polish.generating")}
                     </div>
                     <div className="whitespace-pre-wrap">
-                      {streamingText || "正在思考并生成 Prompt..."}
+                      {streamingText || t("studio.polish.thinking")}
                     </div>
                   </div>
                 )}
@@ -171,7 +170,7 @@ export function PolishDrawer() {
           <div className="mb-2 flex justify-between">
             <Button size="sm" variant="ghost" onClick={clearTurns} disabled={polishTurns.length === 0}>
               <Trash2 className="h-3 w-3" />
-              清空对话记录
+              {t("studio.polish.clearHistory")}
             </Button>
           </div>
           <div className="flex gap-2">
@@ -190,8 +189,8 @@ export function PolishDrawer() {
               }}
               placeholder={
                 hasBasePrompt
-                  ? "输入微调指令，按 Enter 发送..."
-                  : "请先在创作台输入原始想法，再发送微调指令..."
+                  ? t("studio.polish.placeholderReady")
+                  : t("studio.polish.placeholderEmpty")
               }
               className="h-9 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
             />

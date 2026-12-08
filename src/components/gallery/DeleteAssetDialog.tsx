@@ -1,3 +1,4 @@
+import { useI18n } from "@/i18n";
 import { vaultAssetUrl } from "@/lib/tauri-api";
 import type { GalleryItem } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -34,6 +35,7 @@ export function DeleteAssetDialog({
   onCancel,
   onConfirm,
 }: DeleteAssetDialogProps) {
+  const { t } = useI18n();
   const target: DeleteAssetPreview | null = preview
     ? preview
     : item
@@ -44,7 +46,7 @@ export function DeleteAssetDialog({
             item.series_page_title ||
             item.generation.raw_prompt ||
             item.generation.refined_prompt ||
-            "未命名作品",
+            t("gallery.deleteAsset.untitled"),
           subtitle: `${item.generation.image_model_id}${item.series_title ? ` · ${item.series_title}` : ""}`,
         }
       : null;
@@ -58,10 +60,9 @@ export function DeleteAssetDialog({
     >
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{target?.dialogTitle || "确认删除图片"}</DialogTitle>
+          <DialogTitle>{target?.dialogTitle || t("gallery.deleteAsset.title")}</DialogTitle>
           <DialogDescription>
-            {target?.dialogDescription ||
-              "将同时删除本地原图、缩略图及作品库记录，此操作无法撤销。"}
+            {target?.dialogDescription || t("gallery.deleteAsset.desc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -76,7 +77,7 @@ export function DeleteAssetDialog({
                 />
               ) : (
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[10px] text-[var(--text-muted)]">
-                  待生成
+                  {t("gallery.card.pending")}
                 </div>
               )}
               <div className="min-w-0 flex-1 text-xs">
@@ -93,14 +94,16 @@ export function DeleteAssetDialog({
 
             <div className="flex justify-end gap-2">
               <Button variant="secondary" disabled={deleting} onClick={onCancel}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"
                 disabled={deleting}
                 onClick={() => void onConfirm(target.assetId)}
               >
-                {deleting ? "删除中..." : target.confirmLabel || "确认删除"}
+                {deleting
+                  ? t("gallery.deleteAsset.deleting")
+                  : target.confirmLabel || t("gallery.deleteAsset.confirm")}
               </Button>
             </div>
           </div>

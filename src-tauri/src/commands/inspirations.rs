@@ -99,11 +99,17 @@ pub async fn extract_inspiration_template(
     model_record_id: String,
     original_prompt: String,
 ) -> AppResult<ExtractedTemplateDraft> {
+    let ui_locale = state
+        .ui_locale
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_else(|_| "zh-CN".to_string());
     prompt_service::extract_inspiration_template(
         &state.db,
         &state.secrets,
         &model_record_id,
         &original_prompt,
+        &ui_locale,
     )
     .await
 }

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
+import { useI18n } from "@/i18n";
+import { localizeSocialSizeOption } from "@/i18n/domainHelpers";
 import { normalizeAspectRatioSize, SOCIAL_SIZE_OPTIONS } from "@/lib/presets";
 import { parseExtraBodyJson } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -15,6 +17,7 @@ import {
 } from "@/components/ui/Primitives";
 
 export function ParamPanel() {
+  const { locale, t } = useI18n();
   const { models, settings, setActiveTab } = useSettingsStore();
   const imageModels = models.filter((m) => m.role === "image_gen");
 
@@ -48,29 +51,33 @@ export function ParamPanel() {
 
   const routeHint = selectedModel
     ? selectedModel.image_protocol === "chat_completions"
-      ? "Chat 生图模式"
+      ? t("studio.params.routeChat")
       : referenceImages.length > 0 && selectedModel.supports_edit
-        ? `参考图编辑 (${selectedModel.edit_transport})`
-        : "标准 Images API"
-    : "未选择模型";
+        ? t("studio.params.routeEdit", { transport: selectedModel.edit_transport })
+        : t("studio.params.routeImages")
+    : t("studio.params.routeNone");
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-[var(--text-primary)]">生图参数</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--text-primary)]">
+          {t("studio.params.title")}
+        </span>
         <Badge>{routeHint}</Badge>
       </div>
 
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <label className="text-[11px] text-[var(--text-muted)]">生图模型</label>
+          <label className="text-[11px] text-[var(--text-muted)]">
+            {t("studio.params.modelLabel")}
+          </label>
           {imageModels.length === 0 && (
             <button
               type="button"
               onClick={() => setActiveTab("settings")}
               className="text-[11px] underline text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              去配置渠道
+              {t("studio.params.goSettings")}
             </button>
           )}
         </div>
@@ -79,11 +86,11 @@ export function ParamPanel() {
           onValueChange={(v) => setImageModelId(v === "__none" ? "" : v)}
         >
           <SelectTrigger>
-            <SelectValue placeholder="选择生图模型" />
+            <SelectValue placeholder={t("studio.params.selectModel")} />
           </SelectTrigger>
           <SelectContent>
             {imageModels.length === 0 && (
-              <SelectItem value="__none">暂无生图模型</SelectItem>
+              <SelectItem value="__none">{t("studio.params.noModels")}</SelectItem>
             )}
             {imageModels.map((m) => (
               <SelectItem key={m.id} value={m.id}>
@@ -96,38 +103,47 @@ export function ParamPanel() {
 
       <div className="grid grid-cols-2 gap-2.5">
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">画面比例</label>
+          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+            {t("studio.params.aspectRatio")}
+          </label>
           <Select value={normalizeAspectRatioSize(size)} onValueChange={setSize}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SOCIAL_SIZE_OPTIONS.map((o) => (
-                <SelectItem key={o.id} value={o.sizeValue}>
-                  {o.label}
-                </SelectItem>
-              ))}
+              {SOCIAL_SIZE_OPTIONS.map((rawOpt) => {
+                const o = localizeSocialSizeOption(rawOpt, locale);
+                return (
+                  <SelectItem key={o.id} value={o.sizeValue}>
+                    {o.label}
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">张数 (n)</label>
+          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+            {t("studio.params.count")}
+          </label>
           <Select value={String(n)} onValueChange={(v) => setN(Number(v))}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="1">1 张</SelectItem>
-              <SelectItem value="2">2 张</SelectItem>
-              <SelectItem value="3">3 张</SelectItem>
-              <SelectItem value="4">4 张</SelectItem>
+              <SelectItem value="1">{t("studio.params.countItem", { n: 1 })}</SelectItem>
+              <SelectItem value="2">{t("studio.params.countItem", { n: 2 })}</SelectItem>
+              <SelectItem value="3">{t("studio.params.countItem", { n: 3 })}</SelectItem>
+              <SelectItem value="4">{t("studio.params.countItem", { n: 4 })}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">分辨率</label>
+          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+            {t("studio.params.resolution")}
+          </label>
           <Select value={resolution} onValueChange={setResolution}>
             <SelectTrigger>
               <SelectValue />
@@ -142,7 +158,9 @@ export function ParamPanel() {
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">画质 (quality)</label>
+          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+            {t("studio.params.quality")}
+          </label>
           <Select value={quality} onValueChange={setQuality}>
             <SelectTrigger>
               <SelectValue />
@@ -160,15 +178,17 @@ export function ParamPanel() {
       </div>
 
       <div>
-        <label className="mb-1 block text-[11px] text-[var(--text-muted)]">背景模式</label>
+        <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+          {t("studio.params.background")}
+        </label>
         <Select value={background} onValueChange={setBackground}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="auto">auto</SelectItem>
-            <SelectItem value="opaque">opaque (不透明)</SelectItem>
-            <SelectItem value="transparent">transparent (透明底)</SelectItem>
+            <SelectItem value="opaque">{t("studio.params.bgOpaque")}</SelectItem>
+            <SelectItem value="transparent">{t("studio.params.bgTransparent")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -182,9 +202,9 @@ export function ParamPanel() {
         >
           <span className="inline-flex items-center gap-1">
             {extraOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-            自定义扩展参数 (extra_body)
+            {t("studio.params.extraBody")}
           </span>
-          {!extraCheck.valid && <Badge variant="danger">JSON 语法错误</Badge>}
+          {!extraCheck.valid && <Badge variant="danger">{t("common.jsonSyntaxError")}</Badge>}
         </button>
 
         {extraOpen && (
@@ -193,7 +213,7 @@ export function ParamPanel() {
               value={extraBodyText}
               onChange={(e) => setExtraBodyText(e.target.value)}
               rows={4}
-              placeholder='例如：{"complexity": "high", "seed": 42}'
+              placeholder={t("studio.params.extraPlaceholder")}
               className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 font-mono text-[11px] text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
             />
             {!extraCheck.valid && (
@@ -210,7 +230,7 @@ export function ParamPanel() {
         onClick={() => void submitGeneration()}
       >
         <Sparkles className="h-4 w-4" />
-        生成图片
+        {t("studio.params.generate")}
       </Button>
     </div>
   );

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type {
   GalleryItem,
   GenerationRecord,
@@ -168,7 +169,7 @@ export function groupGalleryEntries(
         kind: "series_stack",
         id: `series:${s.project.id}`,
         seriesId: s.project.id,
-        seriesTitle: s.project.title || "未命名套图",
+        seriesTitle: s.project.title || t("common.untitledSeries"),
         project: s.project,
         pages: s.pages,
         items: sortedItems,
@@ -222,7 +223,7 @@ export function groupGalleryEntries(
         (max, it) => Math.max(max, it.asset.created_at),
         0,
       );
-      const title = sorted[0].series_title || "历史套图";
+      const title = sorted[0].series_title || t("common.legacySeries");
       entries.push({
         kind: "series_stack",
         id: `series:${seriesId}`,

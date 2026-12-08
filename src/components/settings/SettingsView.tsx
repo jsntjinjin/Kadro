@@ -11,6 +11,13 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
+import {
+  localizeProviderPreset,
+  localizeRecipeBlockLabel,
+  localizeTemplate,
+} from "@/i18n/domainHelpers";
+import { formatAppError } from "@/i18n/errorTranslator";
 import { PROVIDER_PRESETS } from "@/lib/presets";
 import { api } from "@/lib/tauri-api";
 import { useGalleryStore } from "@/stores/galleryStore";
@@ -32,6 +39,7 @@ import type {
   RemoteModelInfo,
   TargetLang,
   UiFontSize,
+  UiLanguage,
 } from "@/types";
 import { Button } from "@/components/ui/Button";
 import {
@@ -56,6 +64,7 @@ import {
 } from "@/components/ui/Primitives";
 
 export function SettingsView() {
+  const { locale, t } = useI18n();
   const {
     providers,
     models,
@@ -140,7 +149,8 @@ export function SettingsView() {
   } | null>(null);
 
   const openNewProvider = (presetId = "openai") => {
-    const preset = PROVIDER_PRESETS.find((p) => p.id === presetId) ?? PROVIDER_PRESETS[0];
+    const rawPreset = PROVIDER_PRESETS.find((p) => p.id === presetId) ?? PROVIDER_PRESETS[0];
+    const preset = localizeProviderPreset(rawPreset, locale);
     setPId(null);
     setPName(preset.name);
     setPPreset(preset.preset_type);
@@ -174,7 +184,8 @@ export function SettingsView() {
 
       // If creating new provider from preset with suggested models, seed them automatically
       if (!pId) {
-        const preset = PROVIDER_PRESETS.find((pr) => pr.preset_type === pPreset);
+        const rawPreset = PROVIDER_PRESETS.find((pr) => pr.preset_type === pPreset);
+        const preset = rawPreset ? localizeProviderPreset(rawPreset, locale) : undefined;
         if (preset && preset.suggestedModels.length > 0) {
           for (const sm of preset.suggestedModels) {
             await saveModel({ ...sm, provider_id: saved.id });
@@ -183,18 +194,18 @@ export function SettingsView() {
         }
       }
       setProviderDialog(false);
-      pushToast("success", `渠道「${saved.name}」已保存`);
+      pushToast("success", t("settings.toast.providerSaved", { name: saved.name }));
     } catch (err) {
-      pushToast("error", `保存渠道失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.providerSaveFailed", { error: formatAppError(err) }));
     }
   };
 
   const handleTestProvider = async (providerId: string) => {
     try {
       const count = await api.testProviderConnection(providerId);
-      pushToast("success", `连接成功！接口返回 ${count} 个可用模型`);
+      pushToast("success", t("settings.toast.connSuccess", { count }));
     } catch (err) {
-      pushToast("error", `连接失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.connFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -206,7 +217,7 @@ export function SettingsView() {
       const list = await api.fetchProviderModels(provider.id);
       setRemoteModels(list);
     } catch (err) {
-      pushToast("error", `拉取模型列表失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.fetchFailed", { error: formatAppError(err) }));
     } finally {
       setFetchingRemote(false);
     }
@@ -227,7 +238,7 @@ export function SettingsView() {
     };
     await saveModel(input);
     syncDefaultModels();
-    pushToast("success", `已导入模型 ${modelId}`);
+    pushToast("success", t("settings.toast.modelImported", { id: modelId }));
   };
 
   const handleSaveManualModel = async () => {
@@ -245,9 +256,9 @@ export function SettingsView() {
       });
       syncDefaultModels();
       setModelDialog(false);
-      pushToast("success", "模型已添加");
+      pushToast("success", t("settings.toast.modelAdded"));
     } catch (err) {
-      pushToast("error", `保存模型失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.modelSaveFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -263,9 +274,9 @@ export function SettingsView() {
       };
       await saveTemplate(input);
       setTplDialog(false);
-      pushToast("success", "模板已保存");
+      pushToast("success", t("settings.toast.templateSaved"));
     } catch (err) {
-      pushToast("error", `保存模板失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.templateSaveFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -304,9 +315,9 @@ export function SettingsView() {
       };
       await saveRecipeBlock(input);
       setBlockDialog(false);
-      pushToast("success", "视觉积木已保存");
+      pushToast("success", t("settings.toast.blockSaved"));
     } catch (err) {
-      pushToast("error", `保存视觉积木失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.blockSaveFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -319,10 +330,10 @@ export function SettingsView() {
       } else {
         await deleteTemplate(pendingDelete.id);
       }
-      pushToast("info", `已删除「${pendingDelete.title}」`);
+      pushToast("info", t("settings.toast.presetDeleted", { title: pendingDelete.title }));
       setPendingDelete(null);
     } catch (err) {
-      pushToast("error", `删除失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.deleteFailed", { error: formatAppError(err) }));
     } finally {
       setDeletingPreset(false);
     }
@@ -332,7 +343,7 @@ export function SettingsView() {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: "选择自定义数据存储目录",
+      title: t("settings.storage.pickTitle"),
     });
     if (typeof selected === "string" && selected) {
       setStorageDialog({ mode: "custom", targetDir: selected, migrate: true });
@@ -351,7 +362,7 @@ export function SettingsView() {
     try {
       await api.openDataDir();
     } catch (err) {
-      pushToast("error", `打开目录失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.openDirFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -378,11 +389,11 @@ export function SettingsView() {
       pushToast(
         "success",
         storageDialog.mode === "custom"
-          ? `已切换数据目录至：${nextInfo.active_dir}`
-          : "已恢复使用系统默认数据目录",
+          ? t("settings.toast.storageSwitched", { dir: nextInfo.active_dir })
+          : t("settings.toast.storageRestored"),
       );
     } catch (err) {
-      pushToast("error", `切换存储目录失败: ${String(err)}`);
+      pushToast("error", t("settings.toast.storageSwitchFailed", { error: formatAppError(err) }));
     }
   };
 
@@ -392,9 +403,9 @@ export function SettingsView() {
       : recipeBlocks.filter((b) => b.block_type === blockFilter);
 
   const BLOCK_TYPE_LABELS: Record<RecipeBlockType, string> = {
-    style: "画风",
-    color: "配色",
-    layout: "构图版式",
+    style: t("settings.blocks.typeStyle"),
+    color: t("settings.blocks.typeColor"),
+    layout: t("settings.blocks.typeLayout"),
   };
 
   const promptModels = models.filter((m) => m.role === "prompt_llm");
@@ -406,16 +417,16 @@ export function SettingsView() {
         {/* Left Vertical Navigation Column */}
         <aside className="flex w-56 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="border-b border-[var(--border-subtle)] px-4 py-3.5">
-            <h1 className="text-sm font-semibold">工作台设置</h1>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">渠道、模型与创作配方</p>
+            <h1 className="text-sm font-semibold">{t("settings.title")}</h1>
+            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{t("settings.subtitle")}</p>
           </div>
 
           <TabsList className="flex h-auto flex-col items-stretch gap-1 rounded-none border-0 bg-transparent p-2.5">
             {[
-              { value: "providers", label: "API 渠道与模型" },
-              { value: "defaults", label: "默认绑定与存储" },
-              { value: "templates", label: "Prompt 润色模板" },
-              { value: "recipe_blocks", label: "画风 / 配色 / 版式" },
+              { value: "providers", label: t("settings.tab.providers") },
+              { value: "defaults", label: t("settings.tab.defaults") },
+              { value: "templates", label: t("settings.tab.templates") },
+              { value: "recipe_blocks", label: t("settings.tab.recipeBlocks") },
             ].map((tab) => (
               <TabsTrigger
                 key={tab.value}
@@ -434,550 +445,620 @@ export function SettingsView() {
             {/* Tab 1: Providers & Models */}
             <TabsContent value="providers" className="space-y-4 outline-none">
               <div>
-                <h2 className="text-sm font-semibold">API 渠道与模型</h2>
+                <h2 className="text-sm font-semibold">{t("settings.providers.heading")}</h2>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  配置 OpenAI 或任意 OpenAI 兼容网关（OpenAI / OneAPI / OpenRouter / 硅基流动 / 本地自定义网关等），并将「Prompt 完善模型」与「生图模型」解耦绑定。
+                  {t("settings.providers.desc")}
                 </p>
               </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-              <div>
-                <div className="text-xs font-medium">快速添加预设渠道</div>
-                <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  一键预填 Base URL 与常用模型模板
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                <div>
+                  <div className="text-xs font-medium">{t("settings.providers.quickAddTitle")}</div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    {t("settings.providers.quickAddDesc")}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {PROVIDER_PRESETS.map((rawPreset) => {
+                    const preset = localizeProviderPreset(rawPreset, locale);
+                    return (
+                      <Button
+                        key={preset.id}
+                        size="sm"
+                        variant={preset.id === "openai" ? "primary" : "secondary"}
+                        onClick={() => openNewProvider(preset.id)}
+                      >
+                        <Plus className="h-3 w-3" />
+                        {preset.name}
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {PROVIDER_PRESETS.map((preset) => (
-                  <Button
-                    key={preset.id}
-                    size="sm"
-                    variant={preset.id === "openai" ? "primary" : "secondary"}
-                    onClick={() => openNewProvider(preset.id)}
-                  >
-                    <Plus className="h-3 w-3" />
-                    {preset.name}
-                  </Button>
-                ))}
-              </div>
-            </div>
 
-            {providers.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
-                暂无 API 渠道，请点击上方按钮添加 OpenAI 或任意 OpenAI 兼容网关接口。
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {providers.map((p) => {
-                  const pModels = models.filter((m) => m.provider_id === p.id);
-                  return (
-                    <div
-                      key={p.id}
-                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold">{p.name}</span>
-                            <Badge>{p.preset_type}</Badge>
-                            {p.has_api_key && (
-                              <Badge variant="success">Key: {p.api_key_masked}</Badge>
-                            )}
-                          </div>
-                          <div className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
-                            {p.base_url}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button size="sm" onClick={() => void handleTestProvider(p.id)}>
-                            <Zap className="h-3.5 w-3.5" />
-                            测试连接
-                          </Button>
-                          <Button size="sm" onClick={() => void handleOpenFetchModels(p)}>
-                            <RefreshCw className="h-3.5 w-3.5" />
-                            拉取模型
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setMProviderId(p.id);
-                              setMModelId("");
-                              setMDisplayName("");
-                              setMRole("image_gen");
-                              setMProtocol("images_api");
-                              setMEditTransport("multipart");
-                              setModelDialog(true);
-                            }}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            手动添模型
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => openEditProvider(p)}>
-                            编辑
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => void deleteProvider(p.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Models under this provider */}
-                      {pModels.length > 0 && (
-                        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 md:grid-cols-2">
-                          {pModels.map((m) => (
-                            <div
-                              key={m.id}
-                              className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <div className="truncate font-medium">{m.display_name}</div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
-                                  <span>{m.role === "prompt_llm" ? "Prompt 文本" : "生图模型"}</span>
-                                  {m.role === "image_gen" && <span>· {m.image_protocol}</span>}
-                                  {m.supports_vision && <span>· Vision</span>}
-                                  {m.supports_edit && <span>· 改图({m.edit_transport})</span>}
-                                </div>
-                              </div>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-7 w-7 text-[var(--status-danger)]"
-                                onClick={() => void deleteModel(m.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+              {providers.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
+                  {t("settings.providers.empty")}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {providers.map((p) => {
+                    const pModels = models.filter((m) => m.provider_id === p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold">{p.name}</span>
+                              <Badge>{p.preset_type}</Badge>
+                              {p.has_api_key && (
+                                <Badge variant="success">Key: {p.api_key_masked}</Badge>
+                              )}
                             </div>
-                          ))}
+                            <div className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
+                              {p.base_url}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button size="sm" onClick={() => void handleTestProvider(p.id)}>
+                              <Zap className="h-3.5 w-3.5" />
+                              {t("settings.providers.testConn")}
+                            </Button>
+                            <Button size="sm" onClick={() => void handleOpenFetchModels(p)}>
+                              <RefreshCw className="h-3.5 w-3.5" />
+                              {t("settings.providers.fetchModels")}
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setMProviderId(p.id);
+                                setMModelId("");
+                                setMDisplayName("");
+                                setMRole("image_gen");
+                                setMProtocol("images_api");
+                                setMEditTransport("multipart");
+                                setModelDialog(true);
+                              }}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              {t("settings.providers.addModel")}
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => openEditProvider(p)}>
+                              {t("common.edit")}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() => void deleteProvider(p.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </div>
+
+                        {/* Models under this provider */}
+                        {pModels.length > 0 && (
+                          <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 md:grid-cols-2">
+                            {pModels.map((m) => (
+                              <div
+                                key={m.id}
+                                className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate font-medium">{m.display_name}</div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
+                                    <span>
+                                      {m.role === "prompt_llm"
+                                        ? t("settings.providers.rolePrompt")
+                                        : t("settings.providers.roleImage")}
+                                    </span>
+                                    {m.role === "image_gen" && <span>· {m.image_protocol}</span>}
+                                    {m.supports_vision && <span>· Vision</span>}
+                                    {m.supports_edit && (
+                                      <span>
+                                        ·{" "}
+                                        {t("settings.providers.editMode", {
+                                          transport: m.edit_transport,
+                                        })}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7 text-[var(--status-danger)]"
+                                  onClick={() => void deleteModel(m.id)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* Tab 2: Default Bindings & Storage */}
+            <TabsContent value="defaults" className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.promptModel")}
+                  </label>
+                  <Select
+                    value={settings.default_prompt_model_id ?? "__none"}
+                    onValueChange={(v) =>
+                      void updateSettings({ default_prompt_model_id: v === "__none" ? null : v })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("settings.defaults.unbound")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none">{t("settings.defaults.unbound")}</SelectItem>
+                      {promptModels.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.display_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.imageModel")}
+                  </label>
+                  <Select
+                    value={settings.default_image_model_id ?? "__none"}
+                    onValueChange={(v) =>
+                      void updateSettings({ default_image_model_id: v === "__none" ? null : v })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("settings.defaults.unbound")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none">{t("settings.defaults.unbound")}</SelectItem>
+                      {imageModels.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.display_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.promptLang")}
+                  </label>
+                  <Select
+                    value={settings.default_prompt_lang || "en"}
+                    onValueChange={(v) => {
+                      const lang = v as TargetLang;
+                      void updateSettings({ default_prompt_lang: lang });
+                      useStudioStore.getState().setTargetLang(lang);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="zh">{t("settings.defaults.promptLangZh")}</SelectItem>
+                      <SelectItem value="bilingual">
+                        {t("settings.defaults.promptLangBilingual")}
+                      </SelectItem>
+                      <SelectItem value="en">{t("settings.defaults.promptLangEn")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.concurrency")}
+                  </label>
+                  <Select
+                    value={String(settings.default_concurrency || 2)}
+                    onValueChange={(v) => void updateSettings({ default_concurrency: Number(v) })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">{t("settings.defaults.concurrencySerial")}</SelectItem>
+                      <SelectItem value="2">{t("settings.defaults.concurrencyN", { n: 2 })}</SelectItem>
+                      <SelectItem value="3">{t("settings.defaults.concurrencyN", { n: 3 })}</SelectItem>
+                      <SelectItem value="4">{t("settings.defaults.concurrencyN", { n: 4 })}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.uiLanguage")}
+                  </label>
+                  <Select
+                    value={settings.ui_language || "system"}
+                    onValueChange={(v) => void updateSettings({ ui_language: v as UiLanguage })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="system">{t("lang.system")}</SelectItem>
+                      <SelectItem value="zh-CN">{t("lang.zhCN")}</SelectItem>
+                      <SelectItem value="en">{t("lang.en")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.fontSize")}
+                  </label>
+                  <Select
+                    value={settings.ui_font_size || "standard"}
+                    onValueChange={(v) => void updateSettings({ ui_font_size: v as UiFontSize })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="compact">{t("settings.defaults.fontCompact")}</SelectItem>
+                      <SelectItem value="standard">{t("settings.defaults.fontStandard")}</SelectItem>
+                      <SelectItem value="comfortable">
+                        {t("settings.defaults.fontComfortable")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium">
+                    {t("settings.defaults.theme")}
+                  </label>
+                  <Select
+                    value={settings.theme || "dark"}
+                    onValueChange={(v) => void updateSettings({ theme: v as "dark" | "light" })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="dark">{t("settings.defaults.themeDark")}</SelectItem>
+                      <SelectItem value="light">{t("settings.defaults.themeLight")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                  <div>
+                    <div className="text-xs font-medium">
+                      {t("settings.defaults.identityGuard")}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {t("settings.defaults.identityGuardDesc")}
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.identity_guard_default}
+                    onCheckedChange={(v) => void updateSettings({ identity_guard_default: v })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                  <div>
+                    <div className="text-xs font-medium">{t("settings.defaults.sfwOnly")}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {t("settings.defaults.sfwOnlyDesc")}
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.sfw_only}
+                    onCheckedChange={(v) => void updateSettings({ sfw_only: v })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 font-medium">
+                      <span>{t("settings.storage.title")}</span>
+                      {storageInfo?.fallback_to_default ? (
+                        <Badge variant="warning">{t("settings.storage.badgeFallback")}</Badge>
+                      ) : storageInfo?.is_custom ? (
+                        <Badge variant="success">{t("settings.storage.badgeCustom")}</Badge>
+                      ) : (
+                        <Badge>{t("settings.storage.badgeDefault")}</Badge>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </TabsContent>
-
-          {/* Tab 2: Default Bindings & Storage */}
-          <TabsContent value="defaults" className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 md:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">默认 Prompt 完善模型</label>
-                <Select
-                  value={settings.default_prompt_model_id ?? "__none"}
-                  onValueChange={(v) =>
-                    void updateSettings({ default_prompt_model_id: v === "__none" ? null : v })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="未绑定" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">未绑定</SelectItem>
-                    {promptModels.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.display_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">默认生图模型</label>
-                <Select
-                  value={settings.default_image_model_id ?? "__none"}
-                  onValueChange={(v) =>
-                    void updateSettings({ default_image_model_id: v === "__none" ? null : v })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="未绑定" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">未绑定</SelectItem>
-                    {imageModels.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.display_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">默认 Prompt 语言</label>
-                <Select
-                  value={settings.default_prompt_lang || "en"}
-                  onValueChange={(v) => {
-                    const lang = v as TargetLang;
-                    void updateSettings({ default_prompt_lang: lang });
-                    useStudioStore.getState().setTargetLang(lang);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="zh">输出中文</SelectItem>
-                    <SelectItem value="bilingual">中英混合</SelectItem>
-                    <SelectItem value="en">输出英文</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">默认并发数（套图批处理）</label>
-                <Select
-                  value={String(settings.default_concurrency || 2)}
-                  onValueChange={(v) => void updateSettings({ default_concurrency: Number(v) })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">1 路串行</SelectItem>
-                    <SelectItem value="2">2 路并发</SelectItem>
-                    <SelectItem value="3">3 路并发</SelectItem>
-                    <SelectItem value="4">4 路并发</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">界面字号</label>
-                <Select
-                  value={settings.ui_font_size || "standard"}
-                  onValueChange={(v) => void updateSettings({ ui_font_size: v as UiFontSize })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="compact">紧凑（正文 12px）</SelectItem>
-                    <SelectItem value="standard">标准（正文 13px · 推荐）</SelectItem>
-                    <SelectItem value="comfortable">舒适大字（正文 14px）</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium">主题外观</label>
-                <Select
-                  value={settings.theme || "dark"}
-                  onValueChange={(v) =>
-                    void updateSettings({ theme: v as "dark" | "light" })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dark">深色模式</SelectItem>
-                    <SelectItem value="light">浅色模式</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <div>
-                  <div className="text-xs font-medium">默认开启主体守卫 (identityGuard)</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">
-                    多参考图时自动注入角色防串扰约束
-                  </div>
-                </div>
-                <Switch
-                  checked={settings.identity_guard_default}
-                  onCheckedChange={(v) => void updateSettings({ identity_guard_default: v })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <div>
-                  <div className="text-xs font-medium">外挂素材包 SFW 安全过滤</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">
-                    默认隐藏标记为 NSFW 的参考图条目
-                  </div>
-                </div>
-                <Switch
-                  checked={settings.sfw_only}
-                  onCheckedChange={(v) => void updateSettings({ sfw_only: v })}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2 font-medium">
-                    <span>本地数据目录（SQLite + 成品原图 + 参考图 + 缓存 + 密钥）</span>
-                    {storageInfo?.fallback_to_default ? (
-                      <Badge variant="warning">已回退到默认目录</Badge>
-                    ) : storageInfo?.is_custom ? (
-                      <Badge variant="success">自定义目录</Badge>
-                    ) : (
-                      <Badge>系统默认</Badge>
-                    )}
-                  </div>
-                  <div className="mt-1 text-[11px] text-[var(--text-muted)]">
-                    支持将全部本地数据迁移到外接盘或同步目录；若启动时自定义目录丢失或不可写，将自动回退到系统默认目录。
-                  </div>
-                </div>
-              </div>
-
-              {storageInfo?.fallback_to_default && (
-                <div className="flex items-start gap-2 rounded-md border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3 text-[11px] text-[var(--text-primary)]">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning)]" />
-                  <div className="space-y-1">
-                    <div className="font-medium">
-                      {storageInfo.fallback_reason ||
-                        "自定义存储目录不可用，已自动回退到默认目录"}
+                    <div className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      {t("settings.storage.desc")}
                     </div>
-                    {storageInfo.configured_custom_dir && (
-                      <div className="font-mono text-[10px] text-[var(--text-secondary)]">
-                        原配置路径：{storageInfo.configured_custom_dir}
+                  </div>
+                </div>
+
+                {storageInfo?.fallback_to_default && (
+                  <div className="flex items-start gap-2 rounded-md border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3 text-[11px] text-[var(--text-primary)]">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning)]" />
+                    <div className="space-y-1">
+                      <div className="font-medium">
+                        {storageInfo.fallback_reason
+                          ? formatAppError(storageInfo.fallback_reason, locale)
+                          : t("settings.storage.fallbackDefaultReason")}
                       </div>
-                    )}
-                    <div className="text-[var(--text-muted)]">
-                      保留原配置不变：重新连接原磁盘并重启可恢复；也可点击「恢复默认目录」解除自定义绑定。
+                      {storageInfo.configured_custom_dir && (
+                        <div className="font-mono text-[10px] text-[var(--text-secondary)]">
+                          {t("settings.storage.configuredPath", {
+                            path: storageInfo.configured_custom_dir,
+                          })}
+                        </div>
+                      )}
+                      <div className="text-[var(--text-muted)]">
+                        {t("settings.storage.fallbackHint")}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              <div>
-                <div className="mb-1 text-[11px] text-[var(--text-muted)]">当前生效目录</div>
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
-                  {storageInfo?.active_dir || dataDirPath || "-"}
-                </div>
-              </div>
-
-              {storageInfo && storageInfo.active_dir !== storageInfo.default_dir && (
                 <div>
-                  <div className="mb-1 text-[11px] text-[var(--text-muted)]">系统默认回退目录</div>
-                  <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-[11px] text-[var(--text-muted)]">
-                    {storageInfo.default_dir}
+                  <div className="mb-1 text-[11px] text-[var(--text-muted)]">
+                    {t("settings.storage.activeDir")}
+                  </div>
+                  <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                    {storageInfo?.active_dir || dataDirPath || "-"}
                   </div>
                 </div>
-              )}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={switchingStorage}
-                  onClick={() => void handleOpenActiveDataDir()}
-                >
-                  <FolderOpen className="mr-1 h-3.5 w-3.5" />
-                  打开目录
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={switchingStorage}
-                  onClick={() => void handlePickCustomStorageDir()}
-                >
-                  <FolderInput className="mr-1 h-3.5 w-3.5" />
-                  更改存储目录...
-                </Button>
-                {(storageInfo?.is_custom || storageInfo?.fallback_to_default) && (
+                {storageInfo && storageInfo.active_dir !== storageInfo.default_dir && (
+                  <div>
+                    <div className="mb-1 text-[11px] text-[var(--text-muted)]">
+                      {t("settings.storage.defaultDir")}
+                    </div>
+                    <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-[11px] text-[var(--text-muted)]">
+                      {storageInfo.default_dir}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Button
                     size="sm"
                     variant="secondary"
                     disabled={switchingStorage}
-                    onClick={handleOpenResetStorageDialog}
+                    onClick={() => void handleOpenActiveDataDir()}
                   >
-                    <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                    恢复默认目录
+                    <FolderOpen className="mr-1 h-3.5 w-3.5" />
+                    {t("settings.storage.openDir")}
                   </Button>
-                )}
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* Tab 3: Prompt Templates */}
-          <TabsContent value="templates" className="space-y-3">
-            <div className="flex justify-end">
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  setTId(null);
-                  setTName("");
-                  setTDesc("");
-                  setTPrompt("");
-                  setTLang(settings.default_prompt_lang || "en");
-                  setTplDialog(true);
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                新建润色模板
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {templates.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex flex-col justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{t.name}</span>
-                      <div className="flex items-center gap-1.5">
-                        <Badge>{t.target_lang}</Badge>
-                        {t.is_builtin && <Badge>内置</Badge>}
-                      </div>
-                    </div>
-                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{t.description}</p>
-                    <p className="mt-2 line-clamp-3 rounded bg-[var(--bg-elevated)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
-                      {t.system_prompt}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={switchingStorage}
+                    onClick={() => void handlePickCustomStorageDir()}
+                  >
+                    <FolderInput className="mr-1 h-3.5 w-3.5" />
+                    {t("settings.storage.changeDir")}
+                  </Button>
+                  {(storageInfo?.is_custom || storageInfo?.fallback_to_default) && (
                     <Button
                       size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setTId(t.id);
-                        setTName(t.name);
-                        setTDesc(t.description);
-                        setTPrompt(t.system_prompt);
-                        setTLang(t.target_lang);
-                        setTplDialog(true);
-                      }}
+                      variant="secondary"
+                      disabled={switchingStorage}
+                      onClick={handleOpenResetStorageDialog}
                     >
-                      编辑
+                      <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                      {t("settings.storage.restoreDefault")}
                     </Button>
-                    {!t.is_builtin && (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() =>
-                          setPendingDelete({
-                            kind: "template",
-                            id: t.id,
-                            title: t.name,
-                            subtitle: t.description || "自定义 Prompt 润色模板",
-                          })
-                        }
-                      >
-                        删除
-                      </Button>
-                    )}
-                  </div>
+                  )}
                 </div>
-              ))}
-            </div>
-          </TabsContent>
+              </div>
+            </TabsContent>
 
-          {/* Tab 4: Visual Recipe Blocks (Style / Color / Layout) */}
-          <TabsContent value="recipe_blocks" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
-                {(
-                  [
-                    { id: "all", label: `全部 (${recipeBlocks.length})` },
-                    {
-                      id: "style",
-                      label: `画风 (${recipeBlocks.filter((b) => b.block_type === "style").length})`,
-                    },
-                    {
-                      id: "color",
-                      label: `配色 (${recipeBlocks.filter((b) => b.block_type === "color").length})`,
-                    },
-                    {
-                      id: "layout",
-                      label: `构图版式 (${recipeBlocks.filter((b) => b.block_type === "layout").length})`,
-                    },
-                  ] as Array<{ id: "all" | RecipeBlockType; label: string }>
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setBlockFilter(tab.id)}
-                    className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                      blockFilter === tab.id
-                        ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+            {/* Tab 3: Prompt Templates */}
+            <TabsContent value="templates" className="space-y-3">
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setTId(null);
+                    setTName("");
+                    setTDesc("");
+                    setTPrompt("");
+                    setTLang(settings.default_prompt_lang || "en");
+                    setTplDialog(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("settings.templates.new")}
+                </Button>
               </div>
 
-              <Button size="sm" variant="primary" onClick={() => openNewBlock()}>
-                <Plus className="h-3.5 w-3.5" />
-                新建视觉积木
-              </Button>
-            </div>
-
-            {filteredBlocks.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
-                当前分类暂无视觉积木，点击右上角「新建视觉积木」添加自定义选项。
-              </div>
-            ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {filteredBlocks.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex flex-col justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          {b.block_type === "color" && b.swatch && (
-                            <span
-                              className="h-4 w-4 shrink-0 rounded border border-[var(--border-strong)]"
-                              style={{ backgroundColor: b.swatch }}
-                              title={b.swatch}
-                            />
-                          )}
-                          <span className="truncate text-xs font-semibold">{b.label}</span>
+                {templates.map((rawTpl) => {
+                  const tpl = localizeTemplate(rawTpl, locale);
+                  return (
+                    <div
+                      key={rawTpl.id}
+                      className="flex flex-col justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold">{tpl.name}</span>
+                          <div className="flex items-center gap-1.5">
+                            <Badge>{rawTpl.target_lang}</Badge>
+                            {rawTpl.is_builtin && <Badge>{t("settings.templates.builtin")}</Badge>}
+                          </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <Badge>
-                            {BLOCK_TYPE_LABELS[b.block_type as RecipeBlockType] || b.block_type}
-                          </Badge>
-                          {b.is_builtin && <Badge>内置</Badge>}
-                        </div>
+                        <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                          {tpl.description}
+                        </p>
+                        <p className="mt-2 line-clamp-3 rounded bg-[var(--bg-elevated)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
+                          {rawTpl.system_prompt}
+                        </p>
                       </div>
-                      <p className="mt-2 line-clamp-3 rounded bg-[var(--bg-elevated)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
-                        {b.prompt}
-                      </p>
-                    </div>
 
-                    <div className="mt-3 flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => openEditBlock(b)}>
-                        编辑
-                      </Button>
-                      {!b.is_builtin && (
+                      <div className="mt-3 flex justify-end gap-2">
                         <Button
                           size="sm"
-                          variant="danger"
-                          onClick={() =>
-                            setPendingDelete({
-                              kind: "recipe_block",
-                              id: b.id,
-                              title: b.label,
-                              subtitle: `${BLOCK_TYPE_LABELS[b.block_type as RecipeBlockType] || b.block_type} · ${b.prompt}`,
-                            })
-                          }
+                          variant="ghost"
+                          onClick={() => {
+                            setTId(rawTpl.id);
+                            setTName(rawTpl.name);
+                            setTDesc(rawTpl.description);
+                            setTPrompt(rawTpl.system_prompt);
+                            setTLang(rawTpl.target_lang);
+                            setTplDialog(true);
+                          }}
                         >
-                          删除
+                          {t("common.edit")}
                         </Button>
-                      )}
+                        {!rawTpl.is_builtin && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() =>
+                              setPendingDelete({
+                                kind: "template",
+                                id: rawTpl.id,
+                                title: rawTpl.name,
+                                subtitle: rawTpl.description || t("settings.templates.customSubtitle"),
+                              })
+                            }
+                          >
+                            {t("common.delete")}
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-            )}
-          </TabsContent>
+            </TabsContent>
+
+            {/* Tab 4: Visual Recipe Blocks (Style / Color / Layout) */}
+            <TabsContent value="recipe_blocks" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
+                  {(
+                    [
+                      { id: "all", label: t("settings.blocks.all", { count: recipeBlocks.length }) },
+                      {
+                        id: "style",
+                        label: t("settings.blocks.style", {
+                          count: recipeBlocks.filter((b) => b.block_type === "style").length,
+                        }),
+                      },
+                      {
+                        id: "color",
+                        label: t("settings.blocks.color", {
+                          count: recipeBlocks.filter((b) => b.block_type === "color").length,
+                        }),
+                      },
+                      {
+                        id: "layout",
+                        label: t("settings.blocks.layout", {
+                          count: recipeBlocks.filter((b) => b.block_type === "layout").length,
+                        }),
+                      },
+                    ] as Array<{ id: "all" | RecipeBlockType; label: string }>
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setBlockFilter(tab.id)}
+                      className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        blockFilter === tab.id
+                          ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <Button size="sm" variant="primary" onClick={() => openNewBlock()}>
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("settings.blocks.new")}
+                </Button>
+              </div>
+
+              {filteredBlocks.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
+                  {t("settings.blocks.empty")}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {filteredBlocks.map((b) => {
+                    const displayLabel = localizeRecipeBlockLabel(b.id, b.label, locale);
+                    return (
+                      <div
+                        key={b.id}
+                        className="flex flex-col justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              {b.block_type === "color" && b.swatch && (
+                                <span
+                                  className="h-4 w-4 shrink-0 rounded border border-[var(--border-strong)]"
+                                  style={{ backgroundColor: b.swatch }}
+                                  title={b.swatch}
+                                />
+                              )}
+                              <span className="truncate text-xs font-semibold">{displayLabel}</span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Badge>
+                                {BLOCK_TYPE_LABELS[b.block_type as RecipeBlockType] || b.block_type}
+                              </Badge>
+                              {b.is_builtin && <Badge>{t("settings.templates.builtin")}</Badge>}
+                            </div>
+                          </div>
+                          <p className="mt-2 line-clamp-3 rounded bg-[var(--bg-elevated)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
+                            {b.prompt}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 flex justify-end gap-2">
+                          <Button size="sm" variant="ghost" onClick={() => openEditBlock(b)}>
+                            {t("common.edit")}
+                          </Button>
+                          {!b.is_builtin && (
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() =>
+                                setPendingDelete({
+                                  kind: "recipe_block",
+                                  id: b.id,
+                                  title: b.label,
+                                  subtitle: `${BLOCK_TYPE_LABELS[b.block_type as RecipeBlockType] || b.block_type} · ${b.prompt}`,
+                                })
+                              }
+                            >
+                              {t("common.delete")}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
           </div>
         </div>
       </Tabs>
@@ -986,14 +1067,16 @@ export function SettingsView() {
       <Dialog open={providerDialog} onOpenChange={setProviderDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{pId ? "编辑 API 渠道" : "添加 API 渠道"}</DialogTitle>
-            <DialogDescription>
-              API Key 将使用系统密钥链安全存储，不以明文存入数据库。
-            </DialogDescription>
+            <DialogTitle>
+              {pId ? t("settings.dialog.providerEdit") : t("settings.dialog.providerAdd")}
+            </DialogTitle>
+            <DialogDescription>{t("settings.dialog.providerDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">渠道名称</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.providerName")}
+              </label>
               <input
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
@@ -1001,7 +1084,9 @@ export function SettingsView() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">Base URL</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.baseUrl")}
+              </label>
               <input
                 value={pUrl}
                 onChange={(e) => setPUrl(e.target.value)}
@@ -1011,7 +1096,8 @@ export function SettingsView() {
             </div>
             <div>
               <label className="mb-1 block text-[var(--text-secondary)]">
-                API Key {pId && "（留空保持原有密钥不变）"}
+                {t("settings.dialog.apiKey")}
+                {pId && t("settings.dialog.apiKeyKeepHint")}
               </label>
               <input
                 type="password"
@@ -1022,7 +1108,9 @@ export function SettingsView() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">额外请求头 (JSON)</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.extraHeaders")}
+              </label>
               <input
                 value={pHeaders}
                 onChange={(e) => setPHeaders(e.target.value)}
@@ -1031,10 +1119,10 @@ export function SettingsView() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setProviderDialog(false)}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveProvider()}>
-                保存渠道
+                {t("settings.dialog.saveProvider")}
               </Button>
             </div>
           </div>
@@ -1050,16 +1138,18 @@ export function SettingsView() {
       >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>从 {fetchModalProvider?.name} 导入模型</DialogTitle>
-            <DialogDescription>
-              点击右侧按钮将模型导入为「Prompt 完善模型」或「生图模型」。
-            </DialogDescription>
+            <DialogTitle>
+              {t("settings.dialog.fetchTitle", { name: fetchModalProvider?.name ?? "" })}
+            </DialogTitle>
+            <DialogDescription>{t("settings.dialog.fetchDesc")}</DialogDescription>
           </DialogHeader>
           {fetchingRemote ? (
-            <div className="py-10 text-center text-xs text-[var(--text-muted)]">正在拉取 /v1/models ...</div>
+            <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+              {t("settings.dialog.fetching")}
+            </div>
           ) : remoteModels.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--text-muted)]">
-              未获取到模型列表，可使用「手动添模型」直接录入。
+              {t("settings.dialog.fetchEmpty")}
             </div>
           ) : (
             <div className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
@@ -1076,7 +1166,7 @@ export function SettingsView() {
                     {exists ? (
                       <Badge variant="success">
                         <CheckCircle2 className="h-3 w-3" />
-                        已导入
+                        {t("settings.dialog.imported")}
                       </Badge>
                     ) : (
                       <div className="flex shrink-0 gap-1.5">
@@ -1087,7 +1177,7 @@ export function SettingsView() {
                             void handleQuickImportModel(fetchModalProvider.id, rm.id, "prompt_llm")
                           }
                         >
-                          设为文本模型
+                          {t("settings.dialog.setAsPrompt")}
                         </Button>
                         <Button
                           size="sm"
@@ -1097,7 +1187,7 @@ export function SettingsView() {
                             void handleQuickImportModel(fetchModalProvider.id, rm.id, "image_gen")
                           }
                         >
-                          设为生图模型
+                          {t("settings.dialog.setAsImage")}
                         </Button>
                       </div>
                     )}
@@ -1113,44 +1203,52 @@ export function SettingsView() {
       <Dialog open={modelDialog} onOpenChange={setModelDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>手动添加模型</DialogTitle>
-            <DialogDescription>可精确指定协议模式与参考图传输方式。</DialogDescription>
+            <DialogTitle>{t("settings.dialog.modelTitle")}</DialogTitle>
+            <DialogDescription>{t("settings.dialog.modelDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">模型 ID (请求字段)</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.modelId")}
+              </label>
               <input
                 value={mModelId}
                 onChange={(e) => setMModelId(e.target.value)}
-                placeholder="如 gpt-image-2.6-sunburst 或 gpt-4o"
+                placeholder={t("settings.dialog.modelIdPlaceholder")}
                 className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">显示名称</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.displayName")}
+              </label>
               <input
                 value={mDisplayName}
                 onChange={(e) => setMDisplayName(e.target.value)}
-                placeholder="可选，默认同模型 ID"
+                placeholder={t("settings.dialog.displayNamePlaceholder")}
                 className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">模型用途</label>
+                <label className="mb-1 block text-[var(--text-secondary)]">
+                  {t("settings.dialog.modelRole")}
+                </label>
                 <Select value={mRole} onValueChange={(v) => setMRole(v as ModelRole)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="image_gen">生图模型</SelectItem>
-                    <SelectItem value="prompt_llm">Prompt 完善模型</SelectItem>
+                    <SelectItem value="image_gen">{t("settings.dialog.roleImage")}</SelectItem>
+                    <SelectItem value="prompt_llm">{t("settings.dialog.rolePrompt")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               {mRole === "image_gen" && (
                 <div>
-                  <label className="mb-1 block text-[var(--text-secondary)]">生图协议</label>
+                  <label className="mb-1 block text-[var(--text-secondary)]">
+                    {t("settings.dialog.imageProtocol")}
+                  </label>
                   <Select
                     value={mProtocol}
                     onValueChange={(v) => setMProtocol(v as ImageProtocol)}
@@ -1159,8 +1257,12 @@ export function SettingsView() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="images_api">标准 Images API</SelectItem>
-                      <SelectItem value="chat_completions">Chat 生图模式</SelectItem>
+                      <SelectItem value="images_api">
+                        {t("settings.dialog.protocolImages")}
+                      </SelectItem>
+                      <SelectItem value="chat_completions">
+                        {t("settings.dialog.protocolChat")}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1169,18 +1271,20 @@ export function SettingsView() {
 
             {mRole === "prompt_llm" ? (
               <div className="flex items-center justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-                <span>支持 Vision 看图反推 Prompt</span>
+                <span>{t("settings.dialog.supportsVision")}</span>
                 <Switch checked={mVision} onCheckedChange={setMVision} />
               </div>
             ) : (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-                  <span>支持参考图编辑 / 图生图</span>
+                  <span>{t("settings.dialog.supportsEdit")}</span>
                   <Switch checked={mEdit} onCheckedChange={setMEdit} />
                 </div>
                 {mEdit && (
                   <div>
-                    <label className="mb-1 block text-[var(--text-secondary)]">参考图传输模式</label>
+                    <label className="mb-1 block text-[var(--text-secondary)]">
+                      {t("settings.dialog.editTransport")}
+                    </label>
                     <Select
                       value={mEditTransport}
                       onValueChange={(v) => setMEditTransport(v as EditTransport)}
@@ -1189,9 +1293,15 @@ export function SettingsView() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="multipart">标准 Multipart (/images/edits)</SelectItem>
-                        <SelectItem value="json_refs">JSON reference_images (兼容网关扩展)</SelectItem>
-                        <SelectItem value="chat_multimodal">Chat 多模态消息</SelectItem>
+                        <SelectItem value="multipart">
+                          {t("settings.dialog.transportMultipart")}
+                        </SelectItem>
+                        <SelectItem value="json_refs">
+                          {t("settings.dialog.transportJsonRefs")}
+                        </SelectItem>
+                        <SelectItem value="chat_multimodal">
+                          {t("settings.dialog.transportChat")}
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1201,10 +1311,10 @@ export function SettingsView() {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setModelDialog(false)}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveManualModel()}>
-                添加模型
+                {t("settings.dialog.saveModel")}
               </Button>
             </div>
           </div>
@@ -1215,11 +1325,15 @@ export function SettingsView() {
       <Dialog open={tplDialog} onOpenChange={setTplDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{tId ? "编辑润色模板" : "新建润色模板"}</DialogTitle>
+            <DialogTitle>
+              {tId ? t("settings.dialog.tplEdit") : t("settings.dialog.tplNew")}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">模板名称</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.tplName")}
+              </label>
               <input
                 value={tName}
                 onChange={(e) => setTName(e.target.value)}
@@ -1227,7 +1341,9 @@ export function SettingsView() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">简介</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.tplDesc")}
+              </label>
               <input
                 value={tDesc}
                 onChange={(e) => setTDesc(e.target.value)}
@@ -1235,20 +1351,26 @@ export function SettingsView() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">默认输出语言</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.tplLang")}
+              </label>
               <Select value={tLang} onValueChange={(v) => setTLang(v as TargetLang)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="en">英文</SelectItem>
-                  <SelectItem value="bilingual">中英混合</SelectItem>
-                  <SelectItem value="zh">中文</SelectItem>
+                  <SelectItem value="en">{t("settings.dialog.tplLangEn")}</SelectItem>
+                  <SelectItem value="bilingual">
+                    {t("settings.dialog.tplLangBilingual")}
+                  </SelectItem>
+                  <SelectItem value="zh">{t("settings.dialog.tplLangZh")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <label className="mb-1 block text-[var(--text-secondary)]">System Prompt 指令</label>
+              <label className="mb-1 block text-[var(--text-secondary)]">
+                {t("settings.dialog.tplSystemPrompt")}
+              </label>
               <textarea
                 rows={6}
                 value={tPrompt}
@@ -1258,10 +1380,10 @@ export function SettingsView() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setTplDialog(false)}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveTemplate()}>
-                保存模板
+                {t("settings.dialog.saveTpl")}
               </Button>
             </div>
           </div>
@@ -1272,32 +1394,36 @@ export function SettingsView() {
       <Dialog open={blockDialog} onOpenChange={setBlockDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{bId ? "编辑视觉积木" : "新建视觉积木"}</DialogTitle>
-            <DialogDescription>
-              保存后会同步显示在「创作台」与「套图」的对应下拉选项中。
-            </DialogDescription>
+            <DialogTitle>
+              {bId ? t("settings.dialog.blockEdit") : t("settings.dialog.blockNew")}
+            </DialogTitle>
+            <DialogDescription>{t("settings.dialog.blockDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">积木分类</label>
+                <label className="mb-1 block text-[var(--text-secondary)]">
+                  {t("settings.dialog.blockType")}
+                </label>
                 <Select value={bType} onValueChange={(v) => setBType(v as RecipeBlockType)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="style">画风</SelectItem>
-                    <SelectItem value="color">配色</SelectItem>
-                    <SelectItem value="layout">构图版式</SelectItem>
+                    <SelectItem value="style">{t("settings.blocks.typeStyle")}</SelectItem>
+                    <SelectItem value="color">{t("settings.blocks.typeColor")}</SelectItem>
+                    <SelectItem value="layout">{t("settings.blocks.typeLayout")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">显示名称</label>
+                <label className="mb-1 block text-[var(--text-secondary)]">
+                  {t("settings.dialog.blockLabel")}
+                </label>
                 <input
                   value={bLabel}
                   onChange={(e) => setBLabel(e.target.value)}
-                  placeholder="例如：胶片纪实摄影"
+                  placeholder={t("settings.dialog.blockLabelPlaceholder")}
                   className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
                 />
               </div>
@@ -1305,7 +1431,9 @@ export function SettingsView() {
 
             {bType === "color" && (
               <div>
-                <label className="mb-1 block text-[var(--text-secondary)]">代表色标（可选）</label>
+                <label className="mb-1 block text-[var(--text-secondary)]">
+                  {t("settings.dialog.blockSwatch")}
+                </label>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -1325,23 +1453,23 @@ export function SettingsView() {
 
             <div>
               <label className="mb-1 block text-[var(--text-secondary)]">
-                视觉描述词（融入 Prompt 润色与生图）
+                {t("settings.dialog.blockPrompt")}
               </label>
               <textarea
                 rows={4}
                 value={bPrompt}
                 onChange={(e) => setBPrompt(e.target.value)}
-                placeholder="例如：35mm analog film photography, Kodak Portra color tones, natural window light..."
+                placeholder={t("settings.dialog.blockPromptPlaceholder")}
                 className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px]"
               />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setBlockDialog(false)}>
-                取消
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveRecipeBlock()}>
-                保存积木
+                {t("settings.dialog.saveBlock")}
               </Button>
             </div>
           </div>
@@ -1358,11 +1486,11 @@ export function SettingsView() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {pendingDelete?.kind === "template" ? "确认删除润色模板" : "确认删除视觉积木"}
+              {pendingDelete?.kind === "template"
+                ? t("settings.dialog.deleteTplTitle")
+                : t("settings.dialog.deleteBlockTitle")}
             </DialogTitle>
-            <DialogDescription>
-              删除后将从可选列表中移除，此操作无法撤销。
-            </DialogDescription>
+            <DialogDescription>{t("settings.dialog.deletePresetDesc")}</DialogDescription>
           </DialogHeader>
 
           {pendingDelete && (
@@ -1380,14 +1508,16 @@ export function SettingsView() {
                   disabled={deletingPreset}
                   onClick={() => setPendingDelete(null)}
                 >
-                  取消
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   variant="danger"
                   disabled={deletingPreset}
                   onClick={() => void handleConfirmDeletePreset()}
                 >
-                  {deletingPreset ? "删除中..." : "确认删除"}
+                  {deletingPreset
+                    ? t("settings.dialog.deleting")
+                    : t("settings.dialog.confirmDelete")}
                 </Button>
               </div>
             </div>
@@ -1405,21 +1535,25 @@ export function SettingsView() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {storageDialog?.mode === "custom" ? "切换自定义存储目录" : "恢复默认数据目录"}
+              {storageDialog?.mode === "custom"
+                ? t("settings.dialog.storageCustomTitle")
+                : t("settings.dialog.storageResetTitle")}
             </DialogTitle>
             <DialogDescription>
               {storageDialog?.mode === "custom"
-                ? "切换后立即生效，无需重启应用。可选择保留源目录副本进行非破坏性迁移。"
+                ? t("settings.dialog.storageCustomDesc")
                 : storageInfo?.fallback_to_default
-                  ? "当前已回退在默认目录运行，确认后将移除失效的自定义目录配置。"
-                  : "切回系统默认目录后立即生效，原自定义目录中的文件不会被删除。"}
+                  ? t("settings.dialog.storageResetFallbackDesc")
+                  : t("settings.dialog.storageResetDesc")}
             </DialogDescription>
           </DialogHeader>
 
           {storageDialog && (
             <div className="space-y-4 text-xs">
               <div className="space-y-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <div className="text-[11px] text-[var(--text-muted)]">目标目录</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  {t("settings.dialog.storageTargetDir")}
+                </div>
                 <div className="break-all font-mono text-[11px] text-[var(--text-primary)]">
                   {storageDialog.targetDir || "-"}
                 </div>
@@ -1439,10 +1573,10 @@ export function SettingsView() {
                   />
                   <div className="space-y-0.5">
                     <div className="font-medium text-[var(--text-primary)]">
-                      复制迁移当前数据（非破坏性，保留原目录副本）
+                      {t("settings.dialog.storageMigrateTitle")}
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)]">
-                      若目标目录已有旧数据，将先自动备份到目标目录的 backups/ 文件夹后再迁移；若希望直接加载目标目录原有数据，请取消勾选。
+                      {t("settings.dialog.storageMigrateDesc")}
                     </div>
                   </div>
                 </label>
@@ -1454,14 +1588,16 @@ export function SettingsView() {
                   disabled={switchingStorage}
                   onClick={() => setStorageDialog(null)}
                 >
-                  取消
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   variant="primary"
                   disabled={switchingStorage}
                   onClick={() => void handleConfirmStorageSwitch()}
                 >
-                  {switchingStorage ? "正在迁移并切换..." : "确认切换"}
+                  {switchingStorage
+                    ? t("settings.dialog.storageSwitching")
+                    : t("settings.dialog.storageConfirm")}
                 </Button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, Plus, Search } from "lucide-react";
+import { useI18n } from "@/i18n";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
 import { usePackStore } from "@/stores/packStore";
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/Primitives";
 
 export function SeriesPackPickerDialog() {
+  const { locale, t } = useI18n();
   const { packPickerTarget, setPackPickerTarget, injectPackItemToTarget } = useSeriesStore();
   const { setActiveTab } = useSettingsStore();
   const {
@@ -55,10 +57,10 @@ export function SeriesPackPickerDialog() {
 
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       void searchItems(0, false);
     }, 160);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [open, search, selectedRole]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -93,13 +95,10 @@ export function SeriesPackPickerDialog() {
         <DialogHeader>
           <DialogTitle>
             {packPickerTarget?.type === "global"
-              ? "为整套图挑选全局参考 / 风格"
-              : "为当前页挑选参考图（姿势 / 服装 / 构图）"}{" "}
-            ({total})
+              ? t("series.packPicker.titleGlobal", { total })
+              : t("series.packPicker.titlePage", { total })}
           </DialogTitle>
-          <DialogDescription>
-            支持 FTS5 秒搜已挂载的外挂素材包并一键注入。
-          </DialogDescription>
+          <DialogDescription>{t("series.packPicker.desc")}</DialogDescription>
         </DialogHeader>
 
         <div className="mb-3 grid grid-cols-3 gap-2">
@@ -108,7 +107,7 @@ export function SeriesPackPickerDialog() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜名称或标签..."
+              placeholder={t("series.packPicker.searchPlaceholder")}
               className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-2 text-xs"
             />
           </div>
@@ -118,10 +117,10 @@ export function SeriesPackPickerDialog() {
             onValueChange={(v) => setSelectedPackId(v === "__all" ? null : v)}
           >
             <SelectTrigger>
-              <SelectValue placeholder="全部素材包" />
+              <SelectValue placeholder={t("studio.packDrawer.allPacks")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all">全部素材包</SelectItem>
+              <SelectItem value="__all">{t("studio.packDrawer.allPacks")}</SelectItem>
               {packs.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
@@ -135,13 +134,13 @@ export function SeriesPackPickerDialog() {
             onValueChange={(v) => setSelectedRole(v === "__all" ? null : v)}
           >
             <SelectTrigger>
-              <SelectValue placeholder="全部角色" />
+              <SelectValue placeholder={t("studio.packDrawer.allRoles")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all">全部角色</SelectItem>
+              <SelectItem value="__all">{t("studio.packDrawer.allRoles")}</SelectItem>
               {facets.roles.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {formatPackRole(r)}
+                  {formatPackRole(r, locale)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -150,7 +149,7 @@ export function SeriesPackPickerDialog() {
 
         {packs.length === 0 ? (
           <div className="py-10 text-center text-xs text-[var(--text-muted)]">
-            <p className="mb-3">尚未挂载外挂素材包</p>
+            <p className="mb-3">{t("series.packPicker.emptyPacks")}</p>
             <Button
               variant="primary"
               onClick={() => {
@@ -158,14 +157,14 @@ export function SeriesPackPickerDialog() {
                 setActiveTab("packs");
               }}
             >
-              去挂载本地目录
+              {t("series.packPicker.goMount")}
             </Button>
           </div>
         ) : (
           <div ref={scrollRef} className="h-[420px] overflow-y-auto overflow-x-hidden pr-1">
             {items.length === 0 && !loading ? (
               <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
-                暂无匹配素材
+                {t("studio.packDrawer.noResults")}
               </div>
             ) : (
               <>
@@ -193,7 +192,7 @@ export function SeriesPackPickerDialog() {
                             }
                           }}
                           className="relative w-full cursor-pointer bg-[var(--bg-canvas)] text-left"
-                          title="点击查看完整参数与大图"
+                          title={t("studio.packDrawer.cardTitle")}
                         >
                           {item.image_rel_path ? (
                             <img
@@ -209,11 +208,11 @@ export function SeriesPackPickerDialog() {
                             </div>
                           )}
                           <Badge className="absolute left-1.5 top-1.5 border-transparent bg-black/75 text-white">
-                            {formatPackRole(item.role)}
+                            {formatPackRole(item.role, locale)}
                           </Badge>
                           <span className="pointer-events-none absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
                             <Eye className="h-3 w-3" />
-                            详情
+                            {t("studio.packDrawer.detailBadge")}
                           </span>
                         </div>
                         <div className="flex flex-col gap-1.5 p-2">
@@ -223,7 +222,7 @@ export function SeriesPackPickerDialog() {
                                 {item.title}
                               </div>
                               <div className="truncate text-[10px] text-[var(--text-muted)]">
-                                {item.category || "未分类"}
+                                {item.category || t("studio.packDrawer.uncategorized")}
                                 {item.subcategory ? ` · ${item.subcategory}` : ""}
                               </div>
                             </div>
@@ -236,7 +235,7 @@ export function SeriesPackPickerDialog() {
                               }}
                             >
                               <Plus className="h-3 w-3" />
-                              选用
+                              {t("series.packPicker.use")}
                             </Button>
                           </div>
 
@@ -248,7 +247,7 @@ export function SeriesPackPickerDialog() {
                                   type="button"
                                   onClick={() => setSearch(tag)}
                                   className="max-w-full truncate rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                                  title={`按「${tag}」筛选`}
+                                  title={t("studio.packDrawer.filterByTag", { tag })}
                                 >
                                   {tag}
                                 </button>
@@ -278,11 +277,13 @@ export function SeriesPackPickerDialog() {
                       disabled={loading}
                       onClick={() => void searchItems(items.length, true)}
                     >
-                      {loading ? "加载中..." : `加载更多 (已加载 ${items.length}/${total})`}
+                      {loading
+                        ? t("common.loading")
+                        : t("studio.packDrawer.loadMore", { loaded: items.length, total })}
                     </Button>
                   ) : items.length > 0 ? (
                     <span className="text-[11px] text-[var(--text-muted)]">
-                      已加载全部 {total} 条
+                      {t("studio.packDrawer.loadedAll", { total })}
                     </span>
                   ) : null}
                 </div>
@@ -301,7 +302,7 @@ export function SeriesPackPickerDialog() {
           setPackPickerTarget(null);
         }}
         onSelectTag={(tag) => setSearch(tag)}
-        injectLabel="选用"
+        injectLabel={t("series.packPicker.use")}
       />
     </Dialog>
   );

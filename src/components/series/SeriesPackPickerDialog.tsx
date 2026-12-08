@@ -108,7 +108,7 @@ export function SeriesPackPickerDialog() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("series.packPicker.searchPlaceholder")}
-              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-2 text-xs"
+              className="atelier-input h-8 w-full rounded-lg pl-8 pr-2 text-xs"
             />
           </div>
 

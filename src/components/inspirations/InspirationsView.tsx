@@ -173,13 +173,13 @@ export function InspirationsView() {
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[var(--bg-canvas)]">
+    <div className="flex h-full flex-col overflow-hidden bg-transparent">
       {/* Header Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+      <header className="atelier-header flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-sm font-semibold">{t("inspirations.header.title")}</h1>
-            <Badge>{t("inspirations.header.countBadge", { count: items.length })}</Badge>
+            <h1 className="text-sm font-semibold tracking-tight">{t("inspirations.header.title")}</h1>
+            <Badge variant="accent">{t("inspirations.header.countBadge", { count: items.length })}</Badge>
           </div>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
             {t("inspirations.header.subtitle")}
@@ -188,12 +188,12 @@ export function InspirationsView() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("inspirations.header.searchPlaceholder")}
-              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-2.5 text-xs placeholder:text-[var(--text-muted)]"
+              className="atelier-input h-8 w-full rounded-full pl-8 pr-3.5 text-xs placeholder:text-[var(--text-muted)]"
             />
           </div>
 
@@ -222,13 +222,13 @@ export function InspirationsView() {
 
       {/* Category Filter Bar */}
       {categories.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 px-5 py-2.5 text-xs">
           <button
             type="button"
             onClick={() => setSelectedCategory(null)}
-            className={`rounded-md px-2.5 py-1 text-[11px] cursor-pointer transition-colors ${
+            className={`rounded-full px-3 py-1 text-[11px] cursor-pointer transition-all duration-150 ${
               selectedCategory === null
-                ? "bg-[var(--cta-bg)] text-[var(--cta-text)] font-medium"
+                ? "border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             }`}
           >
@@ -239,9 +239,9 @@ export function InspirationsView() {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(selectedCategory === cat ? null : cat)}
-              className={`rounded-md px-2.5 py-1 text-[11px] cursor-pointer transition-colors ${
+              className={`rounded-full px-3 py-1 text-[11px] cursor-pointer transition-all duration-150 ${
                 selectedCategory === cat
-                  ? "bg-[var(--cta-bg)] text-[var(--cta-text)] font-medium"
+                  ? "border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -303,7 +303,7 @@ export function InspirationsView() {
               const activeSample = samples[activeSampleIdx] ?? null;
               const displayPrompt = item.template_prompt.trim() || item.original_prompt.trim();
               return (
-                <div className="flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--border-strong)]">
+                <div className="atelier-panel group flex flex-col overflow-hidden rounded-2xl transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-lg">
                   {/* Visual Preview (natural aspect ratio masonry) */}
                   <div className="group/preview relative w-full overflow-hidden bg-[var(--bg-canvas)]">
                     {activeSample ? (
@@ -311,34 +311,34 @@ export function InspirationsView() {
                         src={vaultAssetUrl(activeSample.thumb_path || activeSample.image_path)}
                         alt={item.title}
                         loading="lazy"
-                        className="block h-auto w-full object-cover"
+                        className="block h-auto w-full object-cover transition-transform duration-300 group-hover/preview:scale-[1.02]"
                       />
                     ) : (
-                      <div className="flex h-28 w-full flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
+                      <div className="atelier-grid-bg flex h-28 w-full flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
                         <ImageIcon className="h-6 w-6 opacity-40" />
                         <span className="text-[10px]">{t("inspirations.card.textOnlyTemplate")}</span>
                       </div>
                     )}
 
-                    <div className="absolute left-2 right-11 top-2 flex flex-wrap gap-1">
-                      <Badge className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs">
+                    <div className="absolute left-2.5 right-11 top-2.5 flex flex-wrap gap-1">
+                      <Badge className="border-white/15 bg-black/65 text-white backdrop-blur-md">
                         {localizeInspirationCategory(item.category || "通用", locale)}
                       </Badge>
                       {vars.length > 0 && (
                         <Badge
                           variant="success"
-                          className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs"
+                          className="bg-black/65 backdrop-blur-md"
                         >
                           {t("inspirations.card.varsBadge", { count: vars.length })}
                         </Badge>
                       )}
                       {refs.length > 0 && (
-                        <Badge className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs">
+                        <Badge className="border-white/15 bg-black/65 text-white backdrop-blur-md">
                           {t("inspirations.card.refsBadge", { count: refs.length })}
                         </Badge>
                       )}
                       {item.aspect_ratio && item.aspect_ratio !== "auto" && (
-                        <Badge className="bg-[var(--bg-canvas)]/85 backdrop-blur-xs">
+                        <Badge className="border-white/15 bg-black/65 text-white backdrop-blur-md">
                           {item.aspect_ratio}
                         </Badge>
                       )}
@@ -352,11 +352,11 @@ export function InspirationsView() {
                           ? t("inspirations.card.unfavorite")
                           : t("inspirations.card.favorite")
                       }
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 text-[var(--text-secondary)] backdrop-blur-xs hover:text-[var(--text-primary)] cursor-pointer"
+                      className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer"
                     >
                       <Heart
                         className={`h-3.5 w-3.5 ${
-                          item.is_favorite ? "fill-[var(--status-danger)] text-[var(--status-danger)]" : ""
+                          item.is_favorite ? "fill-rose-400 text-rose-400" : ""
                         }`}
                       />
                     </button>
@@ -446,7 +446,7 @@ export function InspirationsView() {
                         </div>
                       )}
 
-                      <p className="line-clamp-3 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                      <p className="line-clamp-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-2.5 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]">
                         {displayPrompt || t("inspirations.card.noTextPrompt")}
                       </p>
 
@@ -455,7 +455,7 @@ export function InspirationsView() {
                           {tags.slice(0, 4).map((tag) => (
                             <span
                               key={tag}
-                              className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]"
+                              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]"
                             >
                               #{tag}
                             </span>

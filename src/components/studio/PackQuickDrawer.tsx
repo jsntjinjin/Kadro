@@ -87,21 +87,21 @@ export function PackQuickDrawer() {
 
   return (
     <Dialog open={packDrawerOpen} onOpenChange={setPackDrawerOpen}>
-      <SheetContent className="w-[520px]">
-        <DialogHeader className="border-b border-[var(--border-subtle)] p-4">
+      <SheetContent className="w-[540px]">
+        <DialogHeader className="atelier-header mb-0 p-4 pr-12">
           <DialogTitle>{t("studio.packDrawer.title", { total })}</DialogTitle>
           <DialogDescription>{t("studio.packDrawer.desc")}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3">
+        <div className="space-y-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
           <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("studio.packDrawer.searchPlaceholder")}
-              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
+              className="atelier-input h-8 w-full rounded-lg pl-8 pr-3 text-xs"
             />
           </div>
 
@@ -194,7 +194,7 @@ export function PackQuickDrawer() {
                     const visibleTags = item.tags.slice(0, 2);
                     const hiddenTagCount = Math.max(0, item.tags.length - visibleTags.length);
                     return (
-                      <div className="group flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+                      <div className="group flex flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] transition-colors hover:border-[var(--border-strong)]">
                         <div
                           role="button"
                           tabIndex={0}
@@ -205,7 +205,7 @@ export function PackQuickDrawer() {
                               setDetailItem(item);
                             }
                           }}
-                          className="relative w-full cursor-pointer bg-[var(--bg-canvas)] text-left"
+                          className="relative w-full cursor-pointer overflow-hidden bg-[var(--bg-canvas)] text-left"
                           title={t("studio.packDrawer.cardTitle")}
                         >
                           {item.image_rel_path ? (
@@ -214,17 +214,17 @@ export function PackQuickDrawer() {
                               alt={item.title}
                               loading="lazy"
                               decoding="async"
-                              className="block h-auto w-full"
+                              className="block h-auto w-full transition-transform duration-300 group-hover:scale-[1.03]"
                             />
                           ) : (
-                            <div className="flex min-h-24 items-center justify-center p-2 text-center text-[11px] text-[var(--text-muted)]">
+                            <div className="atelier-grid-bg flex min-h-24 items-center justify-center p-2 text-center text-[11px] text-[var(--text-muted)]">
                               {item.prompt_snippet || item.title}
                             </div>
                           )}
-                          <Badge className="absolute left-1.5 top-1.5 border-transparent bg-black/75 text-white">
+                          <Badge className="absolute left-1.5 top-1.5 border-white/15 bg-black/70 text-white backdrop-blur-xs">
                             {formatPackRole(item.role, locale)}
                           </Badge>
-                          <span className="pointer-events-none absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                          <span className="pointer-events-none absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100">
                             <Eye className="h-3 w-3" />
                             {t("studio.packDrawer.detailBadge")}
                           </span>

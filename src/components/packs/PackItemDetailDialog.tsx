@@ -107,7 +107,7 @@ export function PackItemDetailDialog({
       <DialogContent className="flex h-[80vh] max-h-[720px] w-[92vw] max-w-3xl flex-col overflow-hidden p-0">
         {item ? (
           <>
-            <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+            <DialogHeader className="atelier-header mb-0 shrink-0 px-5 py-3.5 pr-12">
               <DialogTitle className="truncate text-base">{item.title}</DialogTitle>
               <DialogDescription className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <Badge>{formatPackRole(item.role, locale)}</Badge>

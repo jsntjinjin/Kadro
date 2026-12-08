@@ -3,11 +3,15 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
   CheckCircle2,
+  FileText,
   FolderInput,
   FolderOpen,
+  Palette,
   Plus,
   RefreshCw,
   RotateCcw,
+  Server,
+  SlidersHorizontal,
   Trash2,
   Zap,
 } from "lucide-react";
@@ -415,27 +419,31 @@ export function SettingsView() {
     <div className="h-full overflow-hidden">
       <Tabs defaultValue="providers" orientation="vertical" className="flex h-full overflow-hidden">
         {/* Left Vertical Navigation Column */}
-        <aside className="flex w-56 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <div className="border-b border-[var(--border-subtle)] px-4 py-3.5">
-            <h1 className="text-sm font-semibold">{t("settings.title")}</h1>
+        <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/80">
+          <div className="atelier-header px-4 py-4">
+            <h1 className="text-sm font-semibold tracking-tight">{t("settings.title")}</h1>
             <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{t("settings.subtitle")}</p>
           </div>
 
-          <TabsList className="flex h-auto flex-col items-stretch gap-1 rounded-none border-0 bg-transparent p-2.5">
+          <TabsList className="flex h-auto flex-col items-stretch gap-1 rounded-none border-0 bg-transparent p-3">
             {[
-              { value: "providers", label: t("settings.tab.providers") },
-              { value: "defaults", label: t("settings.tab.defaults") },
-              { value: "templates", label: t("settings.tab.templates") },
-              { value: "recipe_blocks", label: t("settings.tab.recipeBlocks") },
-            ].map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[state=active]:border-[var(--border-strong)] data-[state=active]:bg-[var(--bg-elevated)] data-[state=active]:text-[var(--text-primary)] data-[state=active]:shadow-none"
-              >
-                {tab.label}
-              </TabsTrigger>
-            ))}
+              { value: "providers", label: t("settings.tab.providers"), icon: Server },
+              { value: "defaults", label: t("settings.tab.defaults"), icon: SlidersHorizontal },
+              { value: "templates", label: t("settings.tab.templates"), icon: FileText },
+              { value: "recipe_blocks", label: t("settings.tab.recipeBlocks"), icon: Palette },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)] data-[state=active]:shadow-none"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
         </aside>
 
@@ -450,7 +458,7 @@ export function SettingsView() {
                   {t("settings.providers.desc")}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+              <div className="atelier-panel flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4">
                 <div>
                   <div className="text-xs font-medium">{t("settings.providers.quickAddTitle")}</div>
                   <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
@@ -476,7 +484,7 @@ export function SettingsView() {
               </div>
 
               {providers.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
+                <div className="atelier-grid-bg rounded-2xl border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
                   {t("settings.providers.empty")}
                 </div>
               ) : (
@@ -486,7 +494,7 @@ export function SettingsView() {
                     return (
                       <div
                         key={p.id}
-                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                        className="atelier-panel rounded-2xl p-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -545,7 +553,7 @@ export function SettingsView() {
                             {pModels.map((m) => (
                               <div
                                 key={m.id}
-                                className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+                                className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-2.5 text-xs transition-colors hover:border-[var(--border-strong)]"
                               >
                                 <div className="min-w-0">
                                   <div className="truncate font-medium">{m.display_name}</div>
@@ -588,7 +596,7 @@ export function SettingsView() {
 
             {/* Tab 2: Default Bindings & Storage */}
             <TabsContent value="defaults" className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 md:grid-cols-2">
+              <div className="atelier-panel grid grid-cols-1 gap-4 rounded-2xl p-5 md:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("settings.defaults.promptModel")}
@@ -705,42 +713,123 @@ export function SettingsView() {
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("settings.defaults.fontSize")}
                   </label>
-                  <Select
-                    value={settings.ui_font_size || "standard"}
-                    onValueChange={(v) => void updateSettings({ ui_font_size: v as UiFontSize })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="compact">{t("settings.defaults.fontCompact")}</SelectItem>
-                      <SelectItem value="standard">{t("settings.defaults.fontStandard")}</SelectItem>
-                      <SelectItem value="comfortable">
-                        {t("settings.defaults.fontComfortable")}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
+                    {(
+                      [
+                        { id: "compact", label: t("settings.defaults.fontCompact") },
+                        { id: "standard", label: t("settings.defaults.fontStandard") },
+                        { id: "comfortable", label: t("settings.defaults.fontComfortable") },
+                      ] as Array<{ id: UiFontSize; label: string }>
+                    ).map((opt) => {
+                      const active = (settings.ui_font_size || "standard") === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => void updateSettings({ ui_font_size: opt.id })}
+                          className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer ${
+                            active
+                              ? "bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs ring-1 ring-[var(--accent-border)]"
+                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="mb-1.5 block text-xs font-medium">
+                  <label className="mb-2 block text-xs font-medium">
                     {t("settings.defaults.theme")}
                   </label>
-                  <Select
-                    value={settings.theme || "dark"}
-                    onValueChange={(v) => void updateSettings({ theme: v as "dark" | "light" })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="dark">{t("settings.defaults.themeDark")}</SelectItem>
-                      <SelectItem value="light">{t("settings.defaults.themeLight")}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {[
+                      {
+                        id: "dark" as const,
+                        label: t("settings.defaults.themeDark"),
+                        canvas: "#0e0d0c",
+                        surface: "#151412",
+                        card: "#1d1b18",
+                        text: "#f5f1eb",
+                        accent: "#eb7622",
+                        border: "rgba(255,245,232,0.14)",
+                      },
+                      {
+                        id: "light" as const,
+                        label: t("settings.defaults.themeLight"),
+                        canvas: "#f5f2ec",
+                        surface: "#fffdf9",
+                        card: "#eeeae1",
+                        text: "#1e1b18",
+                        accent: "#d96212",
+                        border: "rgba(38,29,20,0.14)",
+                      },
+                    ].map((themeCard) => {
+                      const active = (settings.theme || "dark") === themeCard.id;
+                      return (
+                        <button
+                          key={themeCard.id}
+                          type="button"
+                          onClick={() => void updateSettings({ theme: themeCard.id })}
+                          className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-150 cursor-pointer ${
+                            active
+                              ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent-soft)]"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {/* Mini Window Preview */}
+                          <div
+                            className="flex h-12 w-20 shrink-0 overflow-hidden rounded-lg border shadow-xs"
+                            style={{ backgroundColor: themeCard.canvas, borderColor: themeCard.border }}
+                          >
+                            <div
+                              className="flex w-4 flex-col items-center gap-1 border-r py-1.5"
+                              style={{ backgroundColor: themeCard.surface, borderColor: themeCard.border }}
+                            >
+                              <span
+                                className="h-2 w-2 rounded-xs"
+                                style={{ backgroundColor: themeCard.accent }}
+                              />
+                              <span
+                                className="h-1 w-2 rounded-xs opacity-40"
+                                style={{ backgroundColor: themeCard.text }}
+                              />
+                              <span
+                                className="h-1 w-2 rounded-xs opacity-25"
+                                style={{ backgroundColor: themeCard.text }}
+                              />
+                            </div>
+                            <div className="flex flex-1 flex-col gap-1.5 p-1.5">
+                              <div
+                                className="h-2 w-9 rounded-xs opacity-75"
+                                style={{ backgroundColor: themeCard.text }}
+                              />
+                              <div
+                                className="flex-1 rounded border"
+                                style={{ backgroundColor: themeCard.card, borderColor: themeCard.border }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                                {themeCard.label}
+                              </span>
+                              {active && (
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-3">
                   <div>
                     <div className="text-xs font-medium">
                       {t("settings.defaults.identityGuard")}
@@ -755,7 +844,7 @@ export function SettingsView() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-3">
                   <div>
                     <div className="text-xs font-medium">{t("settings.defaults.sfwOnly")}</div>
                     <div className="text-[11px] text-[var(--text-muted)]">
@@ -769,7 +858,7 @@ export function SettingsView() {
                 </div>
               </div>
 
-              <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-xs">
+              <div className="atelier-panel space-y-3 rounded-2xl p-5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 font-medium">
@@ -891,7 +980,7 @@ export function SettingsView() {
                   return (
                     <div
                       key={rawTpl.id}
-                      className="flex flex-col justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                      className="atelier-panel flex flex-col justify-between rounded-2xl p-4"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
@@ -950,7 +1039,7 @@ export function SettingsView() {
             {/* Tab 4: Visual Recipe Blocks (Style / Color / Layout) */}
             <TabsContent value="recipe_blocks" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
+                <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-xs">
                   {(
                     [
                       { id: "all", label: t("settings.blocks.all", { count: recipeBlocks.length }) },
@@ -978,9 +1067,9 @@ export function SettingsView() {
                       key={tab.id}
                       type="button"
                       onClick={() => setBlockFilter(tab.id)}
-                      className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`rounded-lg px-3 py-1 text-[11px] font-medium transition-all duration-150 cursor-pointer ${
                         blockFilter === tab.id
-                          ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                          ? "bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs"
                           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       }`}
                     >
@@ -1006,14 +1095,14 @@ export function SettingsView() {
                     return (
                       <div
                         key={b.id}
-                        className="flex flex-col justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                        className="atelier-panel flex flex-col justify-between rounded-2xl p-4"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
                               {b.block_type === "color" && b.swatch && (
                                 <span
-                                  className="h-4 w-4 shrink-0 rounded border border-[var(--border-strong)]"
+                                  className="h-4 w-4 shrink-0 rounded-full border border-black/20 shadow-xs"
                                   style={{ backgroundColor: b.swatch }}
                                   title={b.swatch}
                                 />

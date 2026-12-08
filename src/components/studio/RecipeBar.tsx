@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { localizeRecipeBlockLabel } from "@/i18n/domainHelpers";
 import {
@@ -12,6 +12,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
 import { Button } from "@/components/ui/Button";
 import {
+  Badge,
   Select,
   SelectContent,
   SelectItem,
@@ -79,6 +80,7 @@ export function RecipeBar() {
           label: displayLabel,
           displayLabel,
           prompt: i.prompt_snippet || i.title,
+          swatch: undefined,
         };
       });
     return [...base, ...ext];
@@ -113,12 +115,27 @@ export function RecipeBar() {
     return [...base, ...ext];
   }, [presetBlocks, initialized, packItems, locale, t]);
 
+  const activeBlockCount =
+    Number(Boolean(recipeBlocks.style_id)) +
+    Number(Boolean(recipeBlocks.color_id)) +
+    Number(Boolean(recipeBlocks.layout_id));
+
+  const selectedColorOption = colorOptions.find((o) => o.id === recipeBlocks.color_id);
+
   return (
-    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="text-xs font-medium text-[var(--text-secondary)]">
-          {t("studio.recipe.title")}
-        </span>
+    <div className="atelier-panel rounded-2xl p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+            {t("studio.recipe.title")}
+          </span>
+          {activeBlockCount > 0 && (
+            <Badge variant="accent">{activeBlockCount}</Badge>
+          )}
+        </div>
         <Button
           size="sm"
           variant="ghost"
@@ -130,9 +147,9 @@ export function RecipeBar() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+          <label className="mb-1.5 block text-[11px] font-medium text-[var(--text-muted)]">
             {t("studio.recipe.style")}
           </label>
           <Select
@@ -152,7 +169,7 @@ export function RecipeBar() {
               }
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger className={recipeBlocks.style_id ? "border-[var(--accent-border)]" : ""}>
               <SelectValue placeholder={t("studio.recipe.styleNone")} />
             </SelectTrigger>
             <SelectContent>
@@ -167,7 +184,7 @@ export function RecipeBar() {
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+          <label className="mb-1.5 block text-[11px] font-medium text-[var(--text-muted)]">
             {t("studio.recipe.color")}
           </label>
           <Select
@@ -187,14 +204,30 @@ export function RecipeBar() {
               }
             }}
           >
-            <SelectTrigger>
-              <SelectValue placeholder={t("studio.recipe.colorNone")} />
+            <SelectTrigger className={recipeBlocks.color_id ? "border-[var(--accent-border)]" : ""}>
+              <span className="inline-flex min-w-0 items-center gap-2">
+                {selectedColorOption?.swatch && (
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full border border-black/20 shadow-xs"
+                    style={{ backgroundColor: selectedColorOption.swatch }}
+                  />
+                )}
+                <SelectValue placeholder={t("studio.recipe.colorNone")} />
+              </span>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__none">{t("studio.recipe.colorNone")}</SelectItem>
               {colorOptions.map((o) => (
                 <SelectItem key={o.id} value={o.id}>
-                  {o.displayLabel}
+                  <span className="inline-flex items-center gap-2">
+                    {o.swatch && (
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full border border-black/20"
+                        style={{ backgroundColor: o.swatch }}
+                      />
+                    )}
+                    <span>{o.displayLabel}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -202,7 +235,7 @@ export function RecipeBar() {
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+          <label className="mb-1.5 block text-[11px] font-medium text-[var(--text-muted)]">
             {t("studio.recipe.layout")}
           </label>
           <Select
@@ -222,7 +255,7 @@ export function RecipeBar() {
               }
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger className={recipeBlocks.layout_id ? "border-[var(--accent-border)]" : ""}>
               <SelectValue placeholder={t("studio.recipe.layoutNone")} />
             </SelectTrigger>
             <SelectContent>

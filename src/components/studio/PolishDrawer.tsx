@@ -79,13 +79,13 @@ export function PolishDrawer() {
       }}
     >
       <SheetContent>
-        <DialogHeader className="border-b border-[var(--border-subtle)] p-4">
+        <DialogHeader className="atelier-header mb-0 p-4 pr-12">
           <DialogTitle>{t("studio.polish.title")}</DialogTitle>
           <DialogDescription>{t("studio.polish.desc")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-3">
             <div className="mb-1 text-[11px] font-medium text-[var(--text-muted)]">
               {t("studio.polish.currentLabel")}
             </div>
@@ -108,7 +108,7 @@ export function PolishDrawer() {
                 disabled={isStreaming || !hasBasePrompt}
                 title={!hasBasePrompt ? t("studio.polish.needBaseTitle") : undefined}
                 onClick={() => void handleSend(preset)}
-                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
               >
                 + {preset}
               </button>
@@ -127,11 +127,11 @@ export function PolishDrawer() {
                     key={`${turn.created_at}-${i}`}
                     className={
                       turn.role === "user"
-                        ? "ml-6 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2.5 text-xs"
-                        : "mr-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]"
+                        ? "ml-6 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3 text-xs text-[var(--text-primary)]"
+                        : "mr-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]"
                     }
                   >
-                    <div className="mb-1 text-[10px] text-[var(--text-muted)]">
+                    <div className="mb-1 text-[10px] font-medium text-[var(--text-muted)]">
                       {turn.role === "user"
                         ? i === 0
                           ? t("studio.polish.roleInitUser")
@@ -145,8 +145,8 @@ export function PolishDrawer() {
                 ))}
 
                 {isStreaming && (
-                  <div className="mr-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-primary)]">
-                    <div className="mb-1 inline-flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
+                  <div className="mr-4 rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-canvas)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text-primary)] shadow-[0_0_0_2px_var(--accent-soft)]">
+                    <div className="mb-1 inline-flex items-center gap-1.5 text-[10px] font-medium text-[var(--accent)]">
                       <Loader2 className="h-3 w-3 animate-spin" />
                       {t("studio.polish.generating")}
                     </div>
@@ -160,9 +160,9 @@ export function PolishDrawer() {
           </div>
         </div>
 
-        <div className="border-t border-[var(--border-subtle)] p-3">
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
           {inlineHint && (
-            <div className="mb-2 flex items-start gap-1.5 rounded-md border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 px-2.5 py-2 text-[11px] leading-snug text-[var(--status-warning)]">
+            <div className="mb-2 flex items-start gap-1.5 rounded-xl border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 px-2.5 py-2 text-[11px] leading-snug text-[var(--status-warning)]">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{inlineHint}</span>
             </div>
@@ -192,7 +192,7 @@ export function PolishDrawer() {
                   ? t("studio.polish.placeholderReady")
                   : t("studio.polish.placeholderEmpty")
               }
-              className="h-9 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+              className="atelier-input h-9 flex-1 rounded-xl px-3 text-xs placeholder:text-[var(--text-muted)]"
             />
             {isStreaming ? (
               <Button size="md" variant="danger" onClick={() => void cancelStream()}>

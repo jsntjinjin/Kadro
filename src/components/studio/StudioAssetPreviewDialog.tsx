@@ -168,7 +168,7 @@ export function StudioAssetPreviewDialog({
       <DialogContent className="flex h-[82vh] max-h-[760px] w-[92vw] max-w-4xl flex-col overflow-hidden p-0">
         {currentItem ? (
           <>
-            <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+            <DialogHeader className="atelier-header mb-0 shrink-0 px-5 py-3.5 pr-12">
               <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
                 <span>{t("studio.preview.title")}</span>
                 {items.length > 1 ? (
@@ -202,13 +202,13 @@ export function StudioAssetPreviewDialog({
 
             <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
               {/* Left: Full Image + Prev/Next */}
-              <div className="relative flex min-h-0 items-center justify-center overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 md:border-b-0 md:border-r">
+              <div className="atelier-grid-bg relative flex min-h-0 items-center justify-center overflow-hidden border-b border-[var(--border-subtle)] p-5 md:border-b-0 md:border-r">
                 {items.length > 1 ? (
                   <button
                     type="button"
                     onClick={() => stepItem(-1)}
                     title={t("studio.preview.prevKey")}
-                    className="absolute left-3 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    className="absolute left-3.5 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -217,7 +217,7 @@ export function StudioAssetPreviewDialog({
                 <img
                   src={vaultAssetUrl(currentItem.asset.file_path)}
                   alt={currentItem.generation.raw_prompt}
-                  className="max-h-full max-w-full rounded object-contain"
+                  className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
                 />
 
                 {items.length > 1 ? (
@@ -225,7 +225,7 @@ export function StudioAssetPreviewDialog({
                     type="button"
                     onClick={() => stepItem(1)}
                     title={t("studio.preview.nextKey")}
-                    className="absolute right-3 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                    className="absolute right-3.5 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -235,7 +235,7 @@ export function StudioAssetPreviewDialog({
               {/* Right: Prompt & Quick Actions */}
               <div className="flex min-h-0 flex-col overflow-hidden bg-[var(--bg-surface)]">
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-                  <div className="flex flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                  <div className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3.5">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-[var(--text-secondary)]">
                         {t("studio.preview.promptTitle")}

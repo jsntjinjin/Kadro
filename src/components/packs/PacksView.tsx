@@ -105,10 +105,10 @@ export function PacksView() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Left Mounted Packs List */}
-      <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] p-4">
+      <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/80">
+        <div className="atelier-header flex items-center justify-between p-4">
           <div>
-            <h2 className="text-sm font-semibold">{t("packs.sidebar.title")}</h2>
+            <h2 className="text-sm font-semibold tracking-tight">{t("packs.sidebar.title")}</h2>
             <p className="text-[11px] text-[var(--text-muted)]">{t("packs.sidebar.subtitle")}</p>
           </div>
           <Button
@@ -124,7 +124,7 @@ export function PacksView() {
 
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
           <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-            <Shield className="h-3.5 w-3.5" />
+            <Shield className="h-3.5 w-3.5 text-[var(--accent)]" />
             {t("packs.sidebar.sfwFilter")}
           </span>
           <Switch
@@ -137,9 +137,9 @@ export function PacksView() {
           <button
             type="button"
             onClick={() => setSelectedPackId(null)}
-            className={`w-full rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+            className={`w-full rounded-xl border px-3 py-2.5 text-left text-xs transition-all duration-150 cursor-pointer ${
               selectedPackId === null
-                ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] font-medium"
+                ? "border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]"
                 : "border-transparent hover:bg-[var(--bg-hover)]"
             }`}
           >
@@ -150,10 +150,10 @@ export function PacksView() {
             <div
               key={pack.id}
               onClick={() => setSelectedPackId(pack.id)}
-              className={`rounded-lg border p-3 transition-colors cursor-pointer ${
+              className={`rounded-xl border p-3 transition-all duration-150 cursor-pointer ${
                 selectedPackId === pack.id
-                  ? "border-[var(--border-strong)] bg-[var(--bg-elevated)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]"
+                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)] shadow-xs"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 hover:border-[var(--border-strong)]"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -214,15 +214,15 @@ export function PacksView() {
 
       {/* Right Searchable Virtualized Grid */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="atelier-header flex flex-wrap items-center gap-2.5 px-5 py-3.5">
           <div className="relative min-w-60 flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("packs.filter.searchPlaceholder")}
-              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
+              className="atelier-input h-8 w-full rounded-full pl-8 pr-3.5 text-xs"
             />
           </div>
 
@@ -305,7 +305,7 @@ export function PacksView() {
                     const visibleTags = item.tags.slice(0, 3);
                     const hiddenTagCount = Math.max(0, item.tags.length - visibleTags.length);
                     return (
-                      <div className="group flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--border-strong)]">
+                      <div className="atelier-panel group flex flex-col overflow-hidden rounded-2xl transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-lg">
                         <div
                           role="button"
                           tabIndex={0}
@@ -316,7 +316,7 @@ export function PacksView() {
                               setDetailItem(item);
                             }
                           }}
-                          className="relative w-full cursor-pointer bg-[var(--bg-canvas)] text-left"
+                          className="relative w-full cursor-pointer overflow-hidden bg-[var(--bg-canvas)] text-left"
                           title={t("packs.card.previewTitle")}
                         >
                           {item.image_rel_path ? (
@@ -325,22 +325,22 @@ export function PacksView() {
                               alt={item.title}
                               loading="lazy"
                               decoding="async"
-                              className="block h-auto w-full"
+                              className="block h-auto w-full transition-transform duration-300 group-hover:scale-[1.03]"
                             />
                           ) : (
-                            <div className="flex min-h-28 items-center justify-center p-3 text-center text-xs text-[var(--text-muted)]">
+                            <div className="atelier-grid-bg flex min-h-28 items-center justify-center p-3 text-center text-xs text-[var(--text-muted)]">
                               {item.prompt_snippet || item.title}
                             </div>
                           )}
-                          <Badge className="absolute left-2 top-2 border-transparent bg-black/75 text-white">
+                          <Badge className="absolute left-2 top-2 border-white/15 bg-black/70 text-white backdrop-blur-md">
                             {formatPackRole(item.role, locale)}
                           </Badge>
                           {item.aux_images.length > 0 ? (
-                            <Badge className="absolute bottom-2 left-2 border-transparent bg-black/70 text-[10px] text-white/90">
+                            <Badge className="absolute bottom-2 left-2 border-white/15 bg-black/70 text-[10px] text-white/90 backdrop-blur-md">
                               {t("packs.card.auxCount", { count: item.aux_images.length })}
                             </Badge>
                           ) : null}
-                          <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                          <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] text-white opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
                             <Eye className="h-3 w-3" />
                             {t("packs.card.details")}
                           </span>

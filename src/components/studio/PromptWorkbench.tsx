@@ -1,6 +1,7 @@
 import { GitBranch, History, MessageSquarePlus, Sparkles, Square, X } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { localizeTemplate } from "@/i18n/domainHelpers";
+import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
 import type { TargetLang } from "@/types";
@@ -51,9 +52,9 @@ export function PromptWorkbench() {
       "";
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+    <div className="atelier-panel flex flex-col gap-3.5 rounded-2xl p-4">
       {/* Header Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-44">
             <Select
@@ -159,15 +160,15 @@ export function PromptWorkbench() {
       </div>
 
       {sourceGenerationId && (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)]">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <GitBranch className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-            <span className="truncate">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-[11px] text-[var(--text-primary)]">
+          <div className="flex min-w-0 items-center gap-2">
+            <GitBranch className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+            <span className="truncate font-medium">
               {t("studio.workbench.remixedFrom", {
                 source: sourceGenerationLabel || sourceGenerationId.slice(0, 8),
               })}
             </span>
-            <span className="hidden shrink-0 text-[var(--text-muted)] sm:inline">
+            <span className="hidden shrink-0 text-[var(--text-secondary)] sm:inline">
               {t("studio.workbench.remixedHint")}
             </span>
           </div>
@@ -175,7 +176,7 @@ export function PromptWorkbench() {
             type="button"
             onClick={clearSourceGeneration}
             title={t("studio.workbench.clearSourceTitle")}
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-black/10 hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="h-3 w-3" />
           </button>
@@ -183,10 +184,10 @@ export function PromptWorkbench() {
       )}
 
       {/* Two-Column Prompt Comparison */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-xs font-semibold text-[var(--text-primary)]">
               {t("studio.workbench.rawLabel")}
             </span>
             <span className="text-[11px] text-[var(--text-muted)]">
@@ -198,17 +199,19 @@ export function PromptWorkbench() {
             onChange={(e) => setRawPrompt(e.target.value)}
             rows={9}
             placeholder={t("studio.workbench.rawPlaceholder")}
-            className="min-h-[192px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+            className="atelier-input min-h-[196px] w-full resize-y rounded-xl p-3 text-xs leading-relaxed placeholder:text-[var(--text-muted)]"
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-xs font-semibold text-[var(--text-primary)]">
               {t("studio.workbench.refinedLabel")}
             </span>
             {isStreaming ? (
-              <Badge variant="warning">{t("studio.workbench.streamingBadge")}</Badge>
+              <Badge variant="accent" className="animate-pulse">
+                {t("studio.workbench.streamingBadge")}
+              </Badge>
             ) : (
               <span className="text-[11px] text-[var(--text-muted)]">
                 {t("studio.workbench.refinedHint")}
@@ -220,14 +223,17 @@ export function PromptWorkbench() {
             onChange={(e) => setRefinedPrompt(e.target.value)}
             rows={9}
             placeholder={t("studio.workbench.refinedPlaceholder")}
-            className="min-h-[192px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+            className={cn(
+              "atelier-input min-h-[196px] w-full resize-y rounded-xl p-3 font-mono text-xs leading-relaxed placeholder:text-[var(--text-muted)]",
+              isStreaming && "animate-[stream-border-pulse_1.8s_ease-in-out_infinite]",
+            )}
           />
         </div>
       </div>
 
       {/* Negative Prompt */}
-      <div className="flex items-center gap-2">
-        <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+      <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-1.5 focus-within:border-[var(--accent-border)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]">
+        <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">
           {t("studio.workbench.negativeLabel")}
         </span>
         <input
@@ -235,7 +241,7 @@ export function PromptWorkbench() {
           value={negativePrompt}
           onChange={(e) => setNegativePrompt(e.target.value)}
           placeholder={t("studio.workbench.negativePlaceholder")}
-          className="h-7 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+          className="h-7 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
       </div>
     </div>

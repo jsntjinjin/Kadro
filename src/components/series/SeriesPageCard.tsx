@@ -126,11 +126,11 @@ export function SeriesPageCard({
   };
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+    <div className="atelier-panel flex flex-col overflow-hidden rounded-2xl transition-colors hover:border-[var(--border-strong)]">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+          <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent)]">
             #{String(page.page_index + 1).padStart(2, "0")}
           </span>
           <div className="w-28">
@@ -190,9 +190,9 @@ export function SeriesPageCard({
       </div>
 
       {/* Preview Box (natural aspect ratio masonry) */}
-      <div className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+      <div className="atelier-grid-bg group/preview relative overflow-hidden border-b border-[var(--border-subtle)]">
         {page.status === "running" ? (
-          <div className="flex min-h-36 flex-col items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+          <div className="flex min-h-40 flex-col items-center justify-center gap-2 text-xs text-[var(--accent)]">
             <Loader2 className="h-5 w-5 animate-spin" />
             <span>{t("series.page.generating")}</span>
           </div>
@@ -205,13 +205,13 @@ export function SeriesPageCard({
               onClick={() =>
                 page.file_path && setLightboxUrl(vaultAssetUrl(page.file_path))
               }
-              className="block h-auto w-full cursor-zoom-in"
+              className="block h-auto w-full cursor-zoom-in transition-transform duration-300 group-hover/preview:scale-[1.02]"
             />
             {page.file_path && (
               <button
                 type="button"
                 onClick={() => setLightboxUrl(vaultAssetUrl(page.file_path!))}
-                className="absolute right-2 top-2 rounded bg-black/70 p-1 text-white cursor-pointer"
+                className="absolute right-2 top-2 rounded-full border border-white/15 bg-black/65 p-1.5 text-white opacity-0 backdrop-blur-md transition-opacity hover:bg-black/85 group-hover/preview:opacity-100 cursor-pointer"
                 title={t("series.page.viewFull")}
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -219,7 +219,7 @@ export function SeriesPageCard({
             )}
           </>
         ) : (
-          <div className="flex min-h-32 items-center justify-center px-4 text-center text-[11px] text-[var(--text-muted)]">
+          <div className="flex min-h-36 items-center justify-center px-4 text-center text-[11px] text-[var(--text-muted)]">
             {page.error_message ? (
               <span className="text-[var(--status-danger)]">
                 {formatAppError(page.error_message, locale)}
@@ -250,9 +250,9 @@ export function SeriesPageCard({
                   key={hist.asset_id}
                   onClick={() => void setPageActiveAsset(page.id, hist.asset_id)}
                   className={cn(
-                    "group relative h-11 w-11 shrink-0 overflow-hidden rounded border cursor-pointer",
+                    "group relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border cursor-pointer transition-all",
                     isActive
-                      ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                      ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
                       : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
                   )}
                   title={`${t("series.page.historyTooltip", { ver })}${isActive ? t("series.page.historyActive") : ""}`}
@@ -295,7 +295,7 @@ export function SeriesPageCard({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => commitEdits()}
-            className="h-7 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs"
+            className="atelier-input h-7 w-full rounded-lg px-2.5 text-xs"
           />
         </div>
 
@@ -308,7 +308,7 @@ export function SeriesPageCard({
             onChange={(e) => setCopyText(e.target.value)}
             onBlur={() => commitEdits()}
             placeholder={t("series.page.copyPlaceholder")}
-            className="h-7 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs"
+            className="atelier-input h-7 w-full rounded-lg px-2.5 text-xs"
           />
         </div>
 
@@ -321,7 +321,7 @@ export function SeriesPageCard({
             onChange={(e) => setPrompt(e.target.value)}
             onBlur={() => commitEdits()}
             rows={6}
-            className="min-h-[124px] w-full resize-y rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 font-mono text-[11px] leading-relaxed"
+            className="atelier-input min-h-[124px] w-full resize-y rounded-lg p-2.5 font-mono text-[11px] leading-relaxed"
           />
         </div>
 

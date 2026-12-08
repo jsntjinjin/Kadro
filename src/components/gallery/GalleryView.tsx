@@ -89,12 +89,12 @@ function ReferenceImagesSection({
           return (
             <div
               key={`${slot.id}-${idx}`}
-              className="flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5"
+              className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
             >
               <button
                 type="button"
                 onClick={() => onPreview(fullUrl, slot.label ? slotLabel : roleLabel)}
-                className="h-11 w-11 shrink-0 overflow-hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] cursor-zoom-in"
+                className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] cursor-zoom-in"
                 title={t("gallery.refs.zoomTitle")}
               >
                 <img
@@ -642,20 +642,20 @@ export function GalleryView() {
     <div className="flex h-full overflow-hidden">
       {/* Main Grid */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+        <div className="atelier-header flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5">
           <div className="relative min-w-52 max-w-sm flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("gallery.toolbar.searchPlaceholder")}
-              className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--border-strong)] focus:outline-none"
+              className="atelier-input h-8 w-full rounded-full pl-8 pr-3.5 text-xs"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
+            <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
               {(
                 [
                   { id: "all", label: t("gallery.toolbar.filterAll") },
@@ -668,9 +668,9 @@ export function GalleryView() {
                   type="button"
                   onClick={() => setFilterType(tab.id)}
                   className={cn(
-                    "rounded px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                    "rounded-lg px-3 py-1 text-[11px] font-medium transition-all duration-150 cursor-pointer",
                     filterType === tab.id
-                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                      ? "bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                   )}
                 >
@@ -714,7 +714,7 @@ export function GalleryView() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
           {entries.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
               <p>{t("gallery.empty")}</p>
@@ -723,9 +723,9 @@ export function GalleryView() {
             <MasonryGrid
               items={entries}
               getKey={(entry) => entry.id}
-              minColumnWidth={210}
+              minColumnWidth={215}
               maxColumns={10}
-              gap={12}
+              gap={14}
               getItemWeight={(entry) => {
                 if (entry.kind === "single") {
                   return dimensionsToWeight(entry.item.asset.width, entry.item.asset.height, 1) + 0.35;
@@ -767,16 +767,17 @@ export function GalleryView() {
                       }}
                       className="group relative flex flex-col cursor-pointer"
                     >
-                      <div className="mx-2 h-1.5 rounded-t-md border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)]" />
+                      <div className="mx-4 h-1 rounded-t-md border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 transition-transform duration-200 group-hover:-translate-y-0.5" />
+                      <div className="mx-2 h-1.5 rounded-t-lg border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)] transition-transform duration-200 group-hover:-translate-y-0.5" />
                       <div
                         className={cn(
-                          "flex flex-1 flex-col overflow-hidden rounded-lg border transition-colors",
+                          "flex flex-1 flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200",
                           isSelected
-                            ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                            ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
                         )}
                       >
-                        <div className="relative bg-[var(--bg-canvas)]">
+                        <div className="relative overflow-hidden bg-[var(--bg-canvas)]">
                           {entry.coverItem ? (
                             <img
                               src={vaultAssetUrl(entry.coverItem.asset.thumb_path)}
@@ -789,21 +790,21 @@ export function GalleryView() {
                                     }
                                   : undefined
                               }
-                              className="block h-auto w-full object-cover"
+                              className="block h-auto w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                             />
                           ) : (
-                            <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 p-4 text-center">
+                            <div className="atelier-grid-bg flex aspect-[4/3] flex-col items-center justify-center gap-2 p-4 text-center">
                               <Layers className="h-6 w-6 text-[var(--text-muted)]" />
                               <span className="line-clamp-2 text-[11px] text-[var(--text-secondary)]">
                                 {entry.project.topic || entry.seriesTitle}
                               </span>
                             </div>
                           )}
-                          <div className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                            <Layers className="h-3 w-3" />
+                          <div className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-md">
+                            <Layers className="h-3 w-3 text-[var(--accent)]" />
                             {badgeLabel}
                           </div>
-                          <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                          <div className="absolute right-2.5 top-2.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                             {entry.items.length > 0 && (
                               <button
                                 type="button"
@@ -811,7 +812,7 @@ export function GalleryView() {
                                   e.stopPropagation();
                                   openLightbox(entry.items, 0);
                                 }}
-                                className="rounded bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
+                                className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-black/85 cursor-pointer"
                                 title={t("gallery.card.slideshowTitle")}
                               >
                                 <Maximize2 className="h-3.5 w-3.5" />
@@ -823,7 +824,7 @@ export function GalleryView() {
                                 e.stopPropagation();
                                 void handleRequestDeleteSeries(entry.seriesId);
                               }}
-                              className="rounded bg-black/75 p-1 text-white hover:bg-[var(--status-danger)] cursor-pointer"
+                              className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-[var(--status-danger)] cursor-pointer"
                               title={t("gallery.card.deleteSeriesTitle")}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -858,24 +859,24 @@ export function GalleryView() {
                         setSelectedPageId(entry.page.id);
                       }}
                       className={cn(
-                        "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
+                        "group flex flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer",
                         isSelected
-                          ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                          ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
                       )}
                     >
-                      <div className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-[var(--bg-canvas)] p-3 text-center">
+                      <div className="atelier-grid-bg relative flex aspect-[4/3] flex-col items-center justify-center gap-2 p-3 text-center">
                         {entry.page.status === "running" ? (
-                          <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
+                          <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
                         ) : (
-                          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
                             {t("gallery.card.pending")}
                           </span>
                         )}
                         <p className="line-clamp-2 text-[11px] text-[var(--text-muted)]">
                           {entry.page.prompt || entry.page.title}
                         </p>
-                        <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white">
+                        <span className="absolute bottom-2 left-2 rounded-full border border-white/10 bg-black/70 px-2 py-0.5 text-[10px] text-white backdrop-blur-xs">
                           {entry.series.title} #{entry.page.page_index + 1}
                         </span>
                       </div>
@@ -905,17 +906,17 @@ export function GalleryView() {
                         setSelectedGenerationId(gen.id);
                       }}
                       className={cn(
-                        "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
+                        "group flex flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer",
                         isSelected
-                          ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                          ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
                       )}
                     >
-                      <div className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-[var(--bg-canvas)] p-3 text-center">
+                      <div className="atelier-grid-bg relative flex aspect-[4/3] flex-col items-center justify-center gap-2 p-3 text-center">
                         {isRunning ? (
-                          <Loader2 className="h-5 w-5 animate-spin text-[var(--text-secondary)]" />
+                          <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
                         ) : (
-                          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
                             {gen.status === "failed"
                               ? t("gallery.card.prevFailed")
                               : t("gallery.card.pending")}
@@ -931,7 +932,7 @@ export function GalleryView() {
                               e.stopPropagation();
                               void regenerateGeneration(gen.id);
                             }}
-                            className="mt-1 inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                            className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white cursor-pointer"
                           >
                             <Play className="h-3 w-3" />
                             {t("gallery.card.generateNow")}
@@ -964,13 +965,13 @@ export function GalleryView() {
                       setSelectedItem(item);
                     }}
                     className={cn(
-                      "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
+                      "group flex flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer",
                       isSelected
-                        ? "border-[var(--cta-bg)] bg-[var(--bg-elevated)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
+                        ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
                     )}
                   >
-                    <div className="relative bg-[var(--bg-canvas)]">
+                    <div className="relative overflow-hidden bg-[var(--bg-canvas)]">
                       <img
                         src={vaultAssetUrl(item.asset.thumb_path)}
                         alt={item.generation.raw_prompt}
@@ -980,10 +981,10 @@ export function GalleryView() {
                             ? { aspectRatio: `${item.asset.width} / ${item.asset.height}` }
                             : undefined
                         }
-                        className="block h-auto w-full object-cover"
+                        className="block h-auto w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                       />
                       {item.series_id && (
-                        <span className="absolute bottom-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white">
+                        <span className="absolute bottom-2 left-2 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] text-white backdrop-blur-md">
                           {t("gallery.card.seriesPageTag", {
                             num: (item.series_page_index ?? 0) + 1,
                           })}
@@ -996,7 +997,7 @@ export function GalleryView() {
                             e.stopPropagation();
                             openLightbox([item], 0);
                           }}
-                          className="rounded bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
+                          className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-black/85 cursor-pointer"
                           title={t("gallery.card.lightboxTitle")}
                         >
                           <Maximize2 className="h-3.5 w-3.5" />
@@ -1007,7 +1008,7 @@ export function GalleryView() {
                             e.stopPropagation();
                             setPendingDeleteItem(item);
                           }}
-                          className="rounded bg-black/75 p-1 text-white hover:bg-[var(--status-danger)] cursor-pointer"
+                          className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-[var(--status-danger)] cursor-pointer"
                           title={t("gallery.card.deleteImageTitle")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1019,10 +1020,12 @@ export function GalleryView() {
                           e.stopPropagation();
                           void toggleFavorite(item.asset.id);
                         }}
-                        className="absolute left-2 top-2 rounded bg-black/70 p-1 text-white cursor-pointer"
+                        className="absolute left-2 top-2 rounded-full border border-white/15 bg-black/60 p-1.5 text-white backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer"
                       >
                         <Heart
-                          className={`h-3.5 w-3.5 ${item.asset.is_favorite ? "fill-white" : ""}`}
+                          className={`h-3.5 w-3.5 ${
+                            item.asset.is_favorite ? "fill-rose-400 text-rose-400" : ""
+                          }`}
                         />
                       </button>
                     </div>
@@ -1112,9 +1115,9 @@ export function GalleryView() {
                             }
                           }}
                           className={cn(
-                            "relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border bg-[var(--bg-canvas)] cursor-pointer",
+                            "relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-[var(--bg-canvas)] cursor-pointer transition-all",
                             active
-                              ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                              ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
                               : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
                           )}
                           title={page.title}
@@ -1149,9 +1152,9 @@ export function GalleryView() {
                           type="button"
                           onClick={() => setSelectedItem(pageItem)}
                           className={cn(
-                            "relative h-12 w-12 shrink-0 overflow-hidden rounded border cursor-pointer",
+                            "relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border cursor-pointer transition-all",
                             active
-                              ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"
+                              ? "border-[var(--accent)] ring-2 ring-[var(--accent-soft)]"
                               : "border-[var(--border-subtle)] opacity-75 hover:opacity-100",
                           )}
                         >
@@ -1233,13 +1236,13 @@ export function GalleryView() {
             <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               {/* Left: Full Image Preview + History Versions */}
               <div className="flex min-h-0 flex-col gap-3 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 md:border-b-0 md:border-r">
-                <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+                <div className="atelier-grid-bg relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-[var(--border-subtle)] p-3">
                   {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
                     <button
                       type="button"
                       onClick={() => stepModalItem(-1)}
                       title={t("gallery.modal.prevItem")}
-                      className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="absolute left-3 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -1259,7 +1262,7 @@ export function GalleryView() {
                       }
                     }}
                     title={t("gallery.modal.zoomLightbox")}
-                    className="max-h-full max-w-full cursor-zoom-in rounded object-contain"
+                    className="max-h-full max-w-full cursor-zoom-in rounded-lg object-contain shadow-xl"
                   />
 
                   {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
@@ -1267,7 +1270,7 @@ export function GalleryView() {
                       type="button"
                       onClick={() => stepModalItem(1)}
                       title={t("gallery.modal.nextItem")}
-                      className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="absolute right-3 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1787,15 +1790,15 @@ export function GalleryView() {
           if (!open) closeLightbox();
         }}
       >
-        <DialogContent className="max-w-5xl bg-[var(--bg-canvas)] p-3">
+        <DialogContent className="max-w-5xl bg-[#0b0a09] p-3.5">
           {currentLightboxItem && (
-            <div className="relative flex flex-col items-center gap-2">
+            <div className="relative flex flex-col items-center gap-2.5">
               <div className="relative flex w-full items-center justify-center">
                 {lightboxItems.length > 1 && (
                   <button
                     type="button"
                     onClick={() => stepLightbox(-1)}
-                    className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/75 p-2 text-white hover:bg-black cursor-pointer"
+                    className="absolute left-2.5 z-10 rounded-full border border-white/15 bg-black/70 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/90 cursor-pointer"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -1804,14 +1807,14 @@ export function GalleryView() {
                 <img
                   src={vaultAssetUrl(currentLightboxItem.asset.file_path)}
                   alt={currentLightboxItem.generation.raw_prompt}
-                  className="max-h-[78vh] w-full object-contain"
+                  className="max-h-[78vh] w-full rounded-xl object-contain"
                 />
 
                 {lightboxItems.length > 1 && (
                   <button
                     type="button"
                     onClick={() => stepLightbox(1)}
-                    className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/75 p-2 text-white hover:bg-black cursor-pointer"
+                    className="absolute right-2.5 z-10 rounded-full border border-white/15 bg-black/70 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/90 cursor-pointer"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -1819,7 +1822,7 @@ export function GalleryView() {
               </div>
 
               {lightboxItems.length > 1 && (
-                <div className="text-xs text-[var(--text-secondary)]">
+                <div className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
                   {lightboxIndex + 1} / {lightboxItems.length}
                   {currentLightboxItem.series_page_title
                     ? ` · ${currentLightboxItem.series_page_title}`

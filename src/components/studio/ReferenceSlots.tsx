@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { Eye, FolderPlus, Loader2, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { Eye, FolderPlus, ImagePlus, Loader2, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { getReferenceRoleLabel, localizeDefaultRefLabel } from "@/i18n/domainHelpers";
 import { formatAppError } from "@/i18n/errorTranslator";
@@ -10,6 +10,7 @@ import { useStudioStore } from "@/stores/studioStore";
 import type { ReferenceImageSlot, ReferenceRole } from "@/types";
 import { Button } from "@/components/ui/Button";
 import {
+  Badge,
   Select,
   SelectContent,
   SelectItem,
@@ -69,23 +70,30 @@ export function ReferenceSlots() {
   };
 
   return (
-    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+    <div className="atelier-panel rounded-2xl p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            {t("studio.refs.title", { count: referenceImages.length })}
-          </span>
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+              <ImagePlus className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+              {t("studio.refs.title", { count: referenceImages.length })}
+            </span>
+            {referenceImages.length > 0 && <Badge variant="accent">{referenceImages.length}</Badge>}
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-2.5 py-1">
             <Switch
               checked={identityGuardEnabled}
               onCheckedChange={setIdentityGuardEnabled}
             />
-            <span className="text-xs text-[var(--text-secondary)]">
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
               {t("studio.refs.identityGuard")}
             </span>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex text-[var(--text-muted)] cursor-help">
+                <span className="inline-flex text-[var(--text-muted)] cursor-help hover:text-[var(--accent)]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                 </span>
               </TooltipTrigger>
@@ -107,23 +115,24 @@ export function ReferenceSlots() {
       </div>
 
       {referenceImages.length === 0 ? (
-        <div className="flex items-center justify-center rounded-md border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 py-5 text-xs text-[var(--text-muted)]">
-          {t("studio.refs.empty")}
+        <div className="atelier-grid-bg flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-subtle)] py-6 text-center text-xs text-[var(--text-muted)]">
+          <ImagePlus className="h-4 w-4 opacity-50" />
+          <span>{t("studio.refs.empty")}</span>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {referenceImages.map((slot, idx) => (
             <div
               key={slot.id}
-              className="flex items-center gap-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
+              className="group flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 transition-colors hover:border-[var(--border-strong)]"
             >
-              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+              <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
                 <img
                   src={slotPreviewUrl(slot)}
                   alt={slot.label}
                   className="h-full w-full object-cover"
                 />
-                <span className="absolute left-1 top-1 rounded bg-black/75 px-1 text-[10px] font-medium text-white">
+                <span className="absolute left-1 top-1 rounded-md bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-semibold leading-none text-white shadow-xs">
                   #{idx + 1}
                 </span>
               </div>
@@ -149,7 +158,7 @@ export function ReferenceSlots() {
                   </SelectContent>
                 </Select>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center justify-between gap-1">
                   <Button
                     size="sm"
                     variant="ghost"

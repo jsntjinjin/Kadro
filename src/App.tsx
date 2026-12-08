@@ -179,10 +179,10 @@ export function App() {
         <div
           role="status"
           aria-live="assertive"
-          className="fixed left-1/2 top-5 z-[200] -translate-x-1/2 overflow-hidden rounded-xl border border-white/15 bg-zinc-900/92 text-white shadow-2xl backdrop-blur-md"
+          className="fixed left-1/2 top-5 z-[200] -translate-x-1/2 overflow-hidden rounded-2xl border border-white/15 bg-[#191714]/92 text-[#f5f1eb] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl"
         >
           <div className="flex items-center gap-3 px-4 py-2.5 text-xs">
-            <kbd className="rounded border border-white/25 bg-white/10 px-1.5 py-0.5 font-sans text-[11px] font-semibold tracking-wide text-white">
+            <kbd className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-sans text-[11px] font-semibold tracking-wide text-[var(--accent)]">
               ⌘Q
             </kbd>
             <div className="space-y-0.5">
@@ -196,7 +196,7 @@ export function App() {
             <button
               type="button"
               onClick={() => void api.confirmQuitApp()}
-              className="ml-1 rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[11px] text-white/90 transition-colors hover:bg-white/20 cursor-pointer"
+              className="ml-1 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20 cursor-pointer"
             >
               {translate("quit.quitNow")}
             </button>
@@ -204,7 +204,7 @@ export function App() {
           <div className="h-0.5 w-full bg-white/10">
             <div
               key={quitPrompt.seq}
-              className="h-full origin-left bg-white/75"
+              className="h-full origin-left bg-[var(--accent)]"
               style={{
                 animation: `quit-countdown ${quitPrompt.timeoutMs}ms linear forwards`,
               }}

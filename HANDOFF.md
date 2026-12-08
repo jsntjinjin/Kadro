@@ -8,7 +8,7 @@
 ## 1. 当前版本与测试基线
 
 - **项目名称 / 标识**：`Kadro`（`package.json`: `kadro`，`Cargo.toml`: `kadro` / `kadro_lib`，`tauri.conf.json`: `identifier = com.kadro.app`）
-- **项目版本**：`0.1.0`（`package.json` / `src-tauri/Cargo.toml` / `src-tauri/tauri.conf.json`）
+- **项目版本**：`0.2.0`（`package.json` / `src-tauri/Cargo.toml` / `src-tauri/tauri.conf.json`）
 - **版本控制状态**：已接入 GitHub 仓库（`https://github.com/jsntjinjin/Kadro.git`，`main` 分支）。
 - **验证状态（2026-12-03 实测全部通过）**：
   - `pnpm typecheck`：0 errors

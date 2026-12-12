@@ -5,6 +5,9 @@ import { api } from "@/lib/tauri-api";
 import type { AssetPack, PackFacets, PackItem } from "@/types";
 import { useSettingsStore } from "./settingsStore";
 
+let latestSearch = 0;
+let latestFacets = 0;
+
 interface PackState {
   packs: AssetPack[];
   items: PackItem[];
@@ -40,24 +43,41 @@ export const usePackStore = create<PackState>((set, get) => ({
   loading: false,
   scanning: false,
 
-  setSelectedPackId: (selectedPackId) => set({ selectedPackId, selectedCategory: null }),
-  setSearch: (search) => set({ search }),
-  setSelectedCategory: (selectedCategory) => set({ selectedCategory }),
-  setSelectedRole: (selectedRole) => set({ selectedRole }),
+  setSelectedPackId: (selectedPackId) => {
+    if (selectedPackId !== get().selectedPackId || get().selectedCategory !== null)
+      set({ selectedPackId, selectedCategory: null, items: [], total: 0, loading: false });
+  },
+  setSearch: (search) => {
+    if (search !== get().search) set({ search, items: [], total: 0, loading: false });
+  },
+  setSelectedCategory: (selectedCategory) => {
+    if (selectedCategory !== get().selectedCategory) set({ selectedCategory, items: [], total: 0, loading: false });
+  },
+  setSelectedRole: (selectedRole) => {
+    if (selectedRole !== get().selectedRole) set({ selectedRole, items: [], total: 0, loading: false });
+  },
 
   loadPacksAndSearch: async () => {
+    const request = ++latestFacets;
+    const { selectedPackId } = get();
     const sfwOnly = useSettingsStore.getState().settings.sfw_only;
     const [packs, facets] = await Promise.all([
       api.listAssetPacks(),
-      api.getPackFacets(get().selectedPackId, sfwOnly),
+      api.getPackFacets(selectedPackId, sfwOnly),
     ]);
+    if (request !== latestFacets || selectedPackId !== get().selectedPackId ||
+        sfwOnly !== useSettingsStore.getState().settings.sfw_only) return;
     set({ packs, facets });
     await get().searchItems(0, false);
   },
 
   searchItems: async (offset = 0, append = false) => {
-    const { selectedPackId, search, selectedCategory, selectedRole } = get();
+    const { selectedPackId, search, selectedCategory, selectedRole, items, loading } = get();
+    if (append && (loading || offset !== items.length)) return;
+    const request = ++latestSearch;
     const sfwOnly = useSettingsStore.getState().settings.sfw_only;
+    const stale = () => request !== latestSearch || items !== get().items ||
+      sfwOnly !== useSettingsStore.getState().settings.sfw_only;
     set({ loading: true });
     try {
       const res = await api.searchPackItems({
@@ -70,12 +90,14 @@ export const usePackStore = create<PackState>((set, get) => ({
         limit: 120,
         offset,
       });
-      set((s) => ({
-        items: append ? [...s.items, ...res.items] : res.items,
+      if (stale()) return;
+      set({
+        items: append ? [...items, ...res.items] : res.items,
         total: res.total,
         loading: false,
-      }));
+      });
     } catch (err) {
+      if (stale()) return;
       set({ loading: false });
       useSettingsStore
         .getState()
@@ -88,7 +110,8 @@ export const usePackStore = create<PackState>((set, get) => ({
     set({ scanning: true });
     try {
       const pack = await api.mountAssetPack(folderPath);
-      set({ scanning: false, selectedPackId: pack.id });
+      set({ scanning: false });
+      get().setSelectedPackId(pack.id);
       await get().loadPacksAndSearch();
       pushToast("success", t("packs.toast.mounted", { name: pack.name, count: pack.item_count }));
     } catch (err) {
@@ -117,7 +140,7 @@ export const usePackStore = create<PackState>((set, get) => ({
   unmountPack: async (packId) => {
     await api.unmountAssetPack(packId);
     if (get().selectedPackId === packId) {
-      set({ selectedPackId: null, selectedCategory: null });
+      get().setSelectedPackId(null);
     }
     await get().loadPacksAndSearch();
     useSettingsStore.getState().pushToast("info", t("packs.toast.unmounted"));

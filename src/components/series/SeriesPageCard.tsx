@@ -70,12 +70,10 @@ export function SeriesPageCard({
   const [prompt, setPrompt] = useState(page.prompt);
   const [role, setRole] = useState(page.page_role);
 
-  useEffect(() => {
-    setTitle(page.title);
-    setCopyText(page.copy_text);
-    setPrompt(page.prompt);
-    setRole(page.page_role);
-  }, [page.id, page.title, page.copy_text, page.prompt, page.page_role]);
+  useEffect(() => setTitle(page.title), [page.id, page.title]);
+  useEffect(() => setCopyText(page.copy_text), [page.id, page.copy_text]);
+  useEffect(() => setPrompt(page.prompt), [page.id, page.prompt]);
+  useEffect(() => setRole(page.page_role), [page.id, page.page_role]);
 
   const pageRefs = parseJsonSafe<ReferenceImageSlot[]>(page.page_refs_json, []);
   const statusBadgeMap: Record<

@@ -611,12 +611,14 @@ pub fn build_inspiration_extract_system_prompt(ui_locale: &str) -> &'static str 
         "You convert an image generation prompt into a reusable parameterized prompt template.\n\
 Keep the artistic style, lighting, color palette, composition, camera lens, medium, texture, and quality descriptors intact.\n\
 Identify 2 to 5 interchangeable concrete elements (such as subject/character, pose, outfit, scene/background, prop, or quoted text) and replace each with a concise {{variable_key}} placeholder (snake_case identifier, e.g. {{subject}}, {{outfit}}, {{scene}}).\n\
+Reuse the same placeholder for repeated mentions. Describe dependent details such as reflections relative to the variable, never hard-code its original color or identity.\n\
 Respond ONLY with strict JSON in this exact schema (no markdown explanation):\n\
 {\"title\":\"short English title (<=28 chars)\",\"category\":\"one of Portrait|Poster|Product|Illustration|Photography|UI Design|General\",\"tags\":[\"tag1\",\"tag2\"],\"template_prompt\":\"...{{key}}...\",\"variables\":[{\"key\":\"key\",\"label\":\"English UI label\",\"default_value\":\"original value from prompt\"}]}"
     } else {
         "You convert an image generation prompt into a reusable parameterized prompt template.\n\
 Keep the artistic style, lighting, color palette, composition, camera lens, medium, texture, and quality descriptors intact.\n\
 Identify 2 to 5 interchangeable concrete elements (such as subject/character, pose, outfit, scene/background, prop, or quoted text) and replace each with a concise {{variable_key}} placeholder (Chinese or snake_case identifier, e.g. {{subject}}, {{outfit}}, {{scene}}).\n\
+Reuse the same placeholder for repeated mentions. Describe dependent details such as reflections relative to the variable, never hard-code its original color or identity.\n\
 Respond ONLY with strict JSON in this exact schema (no markdown explanation):\n\
 {\"title\":\"short Chinese title (<=12 chars)\",\"category\":\"one of 人像|海报|产品|插画|摄影|UI设计|通用\",\"tags\":[\"tag1\",\"tag2\"],\"template_prompt\":\"...{{key}}...\",\"variables\":[{\"key\":\"key\",\"label\":\"Chinese UI label\",\"default_value\":\"original value from prompt\"}]}"
     }

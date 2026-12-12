@@ -66,6 +66,7 @@ interface StudioState {
   extraBodyText: string;
 
   activeStreamId: string | null;
+  streamBackup: Pick<StudioState, "refinedPrompt" | "polishTurns"> | null;
   activeStreamMode: "refine" | "polish" | null;
   streamingText: string;
   sourceGenerationId: string | null;
@@ -139,10 +140,15 @@ function resolveEffectivePromptModelId(currentModelId: string): string {
   return promptModels[0]?.id || "";
 }
 
-function dropDanglingUserTurn(turns: PromptTurn[]): PromptTurn[] {
-  return turns.length > 0 && turns[turns.length - 1].role === "user"
-    ? turns.slice(0, -1)
-    : turns;
+function rollbackStream(state: StudioState) {
+  return {
+    activeStreamId: null,
+    activeStreamMode: null,
+    streamingText: "",
+    streamBackup: null,
+    polishTurns: state.polishTurns.slice(0, -1),
+    ...state.streamBackup,
+  };
 }
 
 function prependRevisionSnapshot(
@@ -189,6 +195,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   extraBodyText: "{}",
 
   activeStreamId: null,
+  streamBackup: null,
   activeStreamMode: null,
   streamingText: "",
   sourceGenerationId: null,
@@ -308,6 +315,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       n: 1,
       extraBodyText: "{}",
       activeStreamId: null,
+      streamBackup: null,
       activeStreamMode: null,
       streamingText: "",
       sourceGenerationId: null,
@@ -336,6 +344,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     })),
 
   applyInspirationToStudio: (opts) => {
+    if (get().activeStreamId) void get().cancelStream();
     set((s) => {
       const updates: Partial<StudioState> = {};
 
@@ -480,6 +489,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   startRefine: async () => {
     const s = get();
+    if (s.activeStreamId) return;
     const { pushToast } = useSettingsStore.getState();
     const effectivePromptModelId = resolveEffectivePromptModelId(s.promptModelId);
     if (!effectivePromptModelId) {
@@ -509,6 +519,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       polishTurns: [{ role: "user", content: s.rawPrompt.trim(), created_at: now }],
       activeStreamId: streamId,
       activeStreamMode: "refine",
+      streamBackup: { refinedPrompt: s.refinedPrompt, polishTurns: s.polishTurns },
       streamingText: "",
       refinedPrompt: "",
     });
@@ -524,18 +535,15 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         identity_guard_enabled: s.identityGuardEnabled,
       });
     } catch (err) {
-      set((prev) => ({
-        activeStreamId: null,
-        activeStreamMode: null,
-        streamingText: "",
-        polishTurns: dropDanglingUserTurn(prev.polishTurns),
-      }));
+      if (get().activeStreamId !== streamId) return;
+      set(rollbackStream);
       pushToast("error", t("studio.toast.startRefineFailed", { error: formatAppError(err) }));
     }
   },
 
   startPolish: async (instruction) => {
     const s = get();
+    if (s.activeStreamId || !instruction.trim()) return;
     const { pushToast } = useSettingsStore.getState();
     const effectivePromptModelId = resolveEffectivePromptModelId(s.promptModelId);
     if (!effectivePromptModelId) {
@@ -564,6 +572,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       polishTurns: nextTurns,
       activeStreamId: streamId,
       activeStreamMode: "polish",
+      streamBackup: { refinedPrompt: s.refinedPrompt, polishTurns: s.polishTurns },
       streamingText: "",
     }));
 
@@ -577,12 +586,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         target_lang: s.targetLang,
       });
     } catch (err) {
-      set((prev) => ({
-        activeStreamId: null,
-        activeStreamMode: null,
-        streamingText: "",
-        polishTurns: dropDanglingUserTurn(prev.polishTurns),
-      }));
+      if (get().activeStreamId !== streamId) return;
+      set(rollbackStream);
       pushToast("error", t("studio.toast.polishFailed", { error: formatAppError(err) }));
     }
   },
@@ -590,8 +595,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   cancelStream: async () => {
     const id = get().activeStreamId;
     if (id) {
-      await api.cancelPromptStream(id);
-      set({ activeStreamId: null, activeStreamMode: null });
+      set(rollbackStream);
+      await api.cancelPromptStream(id).catch((error) => {
+        useSettingsStore.getState().pushToast("error", formatAppError(error));
+      });
     }
   },
 
@@ -755,6 +762,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       n: params.n || 1,
       extraBodyText: JSON.stringify(params.extra_body ?? {}, null, 2),
       activeStreamId: null,
+      streamBackup: null,
       activeStreamMode: null,
       streamingText: "",
       polishDrawerOpen: false,
@@ -767,13 +775,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   handleStreamEvent: (streamId, fullText, done, error) => {
     const s = get();
     if (s.activeStreamId !== streamId) return;
-    if (error) {
-      set((prev) => ({
-        activeStreamId: null,
-        activeStreamMode: null,
-        streamingText: "",
-        polishTurns: dropDanglingUserTurn(prev.polishTurns),
-      }));
+    if (error || (done && !fullText.trim())) {
+      set(rollbackStream);
+      if (!error) return;
       useSettingsStore
         .getState()
         .pushToast("error", t("studio.toast.streamError", { error: formatAppError(error) }));
@@ -786,6 +790,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const mode = s.activeStreamMode;
       const trimmed = fullText.trim();
       set((prev) => ({
+        streamBackup: null,
         activeStreamId: null,
         activeStreamMode: null,
         streamingText: "",

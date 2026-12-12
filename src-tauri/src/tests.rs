@@ -775,6 +775,7 @@ fn test_series_sqlite_crud_and_reorder() {
     )
     .unwrap();
     assert_eq!(project.title, "知识卡片测试");
+    assert_eq!(project.page_count, 0);
 
     let p1 = repo_series::save_series_page(
         &db,
@@ -814,6 +815,30 @@ fn test_series_sqlite_crud_and_reorder() {
             .unwrap();
     assert_eq!(reordered[0].id, p2.id);
     assert_eq!(reordered[0].page_index, 0);
+    let summary = repo_series::list_series(&db).unwrap().remove(0);
+    assert_eq!(summary.page_count, 2);
+    assert_eq!(summary.target_count, 4);
+    let mut edit = SeriesPageInput {
+        id: Some(p1.id.clone()),
+        series_id: "other".into(),
+        page_index: 0,
+        page_role: p1.page_role.clone(),
+        title: "edited".into(),
+        copy_text: p1.copy_text.clone(),
+        layout_hint: p1.layout_hint.clone(),
+        prompt: p1.prompt.clone(),
+        negative_prompt: p1.negative_prompt.clone(),
+        page_refs_json: p1.page_refs_json.clone(),
+    };
+    assert!(repo_series::save_series_page(&db, edit.clone()).is_err());
+    edit.series_id = project.id.clone();
+    let edited = repo_series::save_series_page(&db, edit).unwrap();
+    assert_eq!(edited.page_index, 1);
+    assert_eq!(edited.title, "edited");
+    for ids in [vec![p1.id.clone()], vec![p1.id.clone(), p1.id.clone()], vec![p1.id.clone(), "missing".into()]] {
+        assert!(repo_series::reorder_series_pages(&db, &project.id, &ids).is_err());
+        assert_eq!(repo_series::get_series_page_by_id(&db, &p1.id).unwrap().page_index, 1);
+    }
 
     repo_series::update_series_page_state(
         &db,
@@ -1202,10 +1227,24 @@ fn test_series_page_history_assets_and_plan_creates_new_series() {
     let page_loaded = repo_series::get_series_page_by_id(&db, &target_page.id).unwrap();
     assert_eq!(page_loaded.asset_id.as_deref(), Some("a-hist-2"));
     assert_eq!(page_loaded.history_assets.len(), 2);
+    for other in [&s1.pages[1], &s2.pages[0]] {
+        assert!(repo_series::set_series_page_active_asset(&db, &other.id, "a-hist-1").is_err());
+        assert!(repo_series::get_series_page_by_id(&db, &other.id).unwrap().asset_id.is_none());
+    }
 
     // Switch active take back to v1
     let switched = repo_series::set_series_page_active_asset(&db, &target_page.id, "a-hist-1").unwrap();
     assert_eq!(switched.asset_id.as_deref(), Some("a-hist-1"));
+    let export_dir = TempDir::new().unwrap();
+    let export = || crate::services::series_service::export_series_folder(
+        &db, &vault, &s1.project.id, export_dir.path().to_str().unwrap(),
+    ).unwrap();
+    assert_eq!(export(), 1);
+    let original = std::fs::read_dir(export_dir.path()).unwrap().next().unwrap().unwrap().path();
+    std::fs::write(&original, b"prior export").unwrap();
+    assert_eq!(export(), 1);
+    assert_eq!(std::fs::read(&original).unwrap(), b"prior export");
+    assert_eq!(std::fs::read_dir(export_dir.path()).unwrap().count(), 2);
 
     // Delete active take -> series_pages should automatically fall back to a-hist-2
     repo_generations::delete_asset(&db, "a-hist-1").unwrap();
@@ -1616,6 +1655,8 @@ fn test_delete_series_page_cascades_assets_and_keeps_other_pages() {
     assert_eq!(summary.sample_thumbs.len(), 2);
 
     let deleted_files = repo_series::delete_series_page(&db, &p1.id).unwrap();
+    assert!(repo_series::delete_series_page(&db, &p1.id).is_err());
+    assert_eq!(repo_series::get_series_page_by_id(&db, &p2.id).unwrap().page_index, 0);
     assert_eq!(deleted_files.len(), 2);
     for (fp, tp) in &deleted_files {
         vault.delete_vault_rel(fp).unwrap();
@@ -1628,6 +1669,7 @@ fn test_delete_series_page_cascades_assets_and_keeps_other_pages() {
     let loaded = repo_series::get_series_with_pages(&db, &project.id).unwrap();
     assert_eq!(loaded.pages.len(), 1);
     assert_eq!(loaded.pages[0].id, p2.id);
+    assert_eq!(loaded.project.page_count, 1);
 
     let gallery = repo_generations::list_gallery(
         &db,
@@ -1851,6 +1893,12 @@ fn test_delete_standalone_asset_keeps_ungenerated_generation_recipe() {
         )
         .unwrap();
     }
+    for (offset, expected) in [(0, "a-batch-2"), (1, "a-batch-1")] {
+        let page = repo_generations::list_gallery(&db, &GalleryQuery {
+            search: None, favorites_only: false, limit: Some(1), offset: Some(offset),
+        }).unwrap();
+        assert_eq!(page[0].asset.id, expected);
+    }
     let (fp1, tp1) = repo_generations::delete_asset(&db, "a-batch-1").unwrap();
     vault.delete_vault_rel(&fp1).unwrap();
     vault.delete_vault_rel(&tp1).unwrap();
@@ -1922,6 +1970,7 @@ fn test_delete_standalone_asset_keeps_ungenerated_generation_recipe() {
         },
     )
     .unwrap();
+    assert!(repo_generations::list_ungenerated_generations(&db, Some("sun%et"), 50).unwrap().is_empty());
     let drafts = repo_generations::list_ungenerated_generations(&db, Some("sunset"), 50).unwrap();
     assert_eq!(drafts.len(), 1);
     assert_eq!(drafts[0].id, "g-solo-failed");
@@ -2766,11 +2815,22 @@ fn test_delete_intermediate_generation_reparents_children_to_ancestor() {
     repo_generations::insert_generation(&db, &make_gen("gen-b", Some("gen-a"), 2_000)).unwrap();
     repo_generations::insert_generation(&db, &make_gen("gen-c", Some("gen-b"), 3_000)).unwrap();
 
+    repo_generations::insert_generation(&db, &make_gen("gen-d", Some("gen-c"), 4_000)).unwrap();
+    db.with_conn(|conn| {
+        conn.execute("INSERT INTO assets (id, generation_id, file_path, thumb_path, mime_type, created_at)
+                      VALUES ('img', 'gen-d', 'img', 'thumb', 'image/png', 3000)", [])?;
+        Ok(())
+    }).unwrap();
+
     // Deleting intermediate node B bridges C -> A
     repo_generations::delete_generation(&db, "gen-b").unwrap();
     assert!(repo_generations::get_generation_by_id(&db, "gen-b").is_err());
     let loaded_c = repo_generations::get_generation_by_id(&db, "gen-c").unwrap();
     assert_eq!(loaded_c.source_generation_id.as_deref(), Some("gen-a"));
+    repo_generations::insert_generation(&db, &make_gen("gen-e", Some("gen-d"), 5_000)).unwrap();
+    repo_generations::delete_asset(&db, "img").unwrap();
+    let child = repo_generations::get_generation_by_id(&db, "gen-e").unwrap();
+    assert_eq!(child.source_generation_id.as_deref(), Some("gen-c"));
 
     // Deleting root node A preserves C's soft-linked reference to deleted root gen-a
     repo_generations::delete_generation(&db, "gen-a").unwrap();
@@ -2951,6 +3011,10 @@ fn test_extract_inspiration_template_respects_locale() {
     let zh_prompt = build_inspiration_extract_system_prompt("zh-CN");
     assert!(zh_prompt.contains("人像|海报|产品|插画|摄影|UI设计|通用"));
     assert!(zh_prompt.contains("Chinese UI label"));
+    for prompt in [zh_prompt, en_prompt] {
+        assert!(prompt.contains("Reuse the same placeholder"));
+        assert!(prompt.contains("reflections relative to the variable"));
+    }
 
     let minimal_json = r#"{"template_prompt":"A {{subject}} in daylight"}"#;
     let en_draft = parse_extracted_template_json_for_locale(minimal_json, true).unwrap();

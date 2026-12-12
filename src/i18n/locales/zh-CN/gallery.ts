@@ -29,6 +29,7 @@ export const zhGallery = {
   "gallery.toolbar.favoritesOnly": "仅看收藏",
   "gallery.toolbar.counts": "{{entries}} 项 · {{images}} 张图",
   "gallery.empty": "作品库暂无匹配记录",
+  "gallery.loadMore": "加载更多",
 
   "gallery.card.stackBadgePending": "套图 · 0/{{total}} 待生成",
   "gallery.card.stackBadgePartial": "套图 · {{done}}/{{total}} 已出图",

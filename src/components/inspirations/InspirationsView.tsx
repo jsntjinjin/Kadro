@@ -561,14 +561,16 @@ export function InspirationsView() {
       </div>
 
       {/* Create / Edit Modal */}
-      <InspirationEditorDialog
-        open={editorOpen}
-        editing={editingItem}
-        onOpenChange={(open) => {
-          setEditorOpen(open);
-          if (!open) setEditingItem(null);
-        }}
-      />
+      {editorOpen && (
+        <InspirationEditorDialog
+          open
+          editing={editingItem}
+          onOpenChange={(open) => {
+            setEditorOpen(open);
+            if (!open) setEditingItem(null);
+          }}
+        />
+      )}
 
       {/* Apply to Studio Modal */}
       <InspirationApplyDialog item={applyingItem} onClose={() => setApplyingItem(null)} />

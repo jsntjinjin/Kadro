@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -17,7 +16,8 @@ pub fn list_series(db: &Database) -> AppResult<Vec<SeriesProject>> {
             "SELECT id, title, topic, series_type, target_count, target_lang, style_bible,
                     recipe_blocks_json, global_refs_json, identity_guard_enabled,
                     prompt_model_id, image_model_id, params_json, concurrency, status,
-                    created_at, updated_at
+                    created_at, updated_at,
+                    (SELECT COUNT(*) FROM series_pages WHERE series_id = series_projects.id)
              FROM series_projects
              ORDER BY created_at DESC",
         )?;
@@ -36,7 +36,8 @@ pub fn get_series_by_id(db: &Database, id: &str) -> AppResult<SeriesProject> {
             "SELECT id, title, topic, series_type, target_count, target_lang, style_bible,
                     recipe_blocks_json, global_refs_json, identity_guard_enabled,
                     prompt_model_id, image_model_id, params_json, concurrency, status,
-                    created_at, updated_at
+                    created_at, updated_at,
+                    (SELECT COUNT(*) FROM series_pages WHERE series_id = series_projects.id)
              FROM series_projects WHERE id = ?1",
             params![id],
             map_series_project_row,
@@ -51,13 +52,13 @@ fn load_page_history_assets(
     page_id: &str,
     current_asset_id: Option<&str>,
 ) -> AppResult<Vec<SeriesPageAsset>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, generation_id, file_path, thumb_path, width, height, is_favorite, created_at
          FROM assets
          WHERE series_page_id = ?1 OR id = ?2
-         ORDER BY created_at DESC",
+         ORDER BY created_at DESC, id DESC",
     )?;
-    let rows = stmt.query_map(params![page_id, current_asset_id.unwrap_or("")], |r| {
+    let rows = stmt.query_map(params![page_id, current_asset_id], |r| {
         Ok(SeriesPageAsset {
             asset_id: r.get(0)?,
             generation_id: r.get(1)?,
@@ -70,19 +71,11 @@ fn load_page_history_assets(
         })
     })?;
 
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for row in rows {
-        let item = row?;
-        if seen.insert(item.asset_id.clone()) {
-            out.push(item);
-        }
-    }
-    Ok(out)
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 fn load_pages_for_series_conn(conn: &Connection, series_id: &str) -> AppResult<Vec<SeriesPage>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, series_id, page_index, page_role, title, copy_text, layout_hint,
                 prompt, negative_prompt, page_refs_json, status, generation_id,
                 asset_id, file_path, thumb_path, error_message, created_at, updated_at
@@ -433,15 +426,15 @@ pub fn save_series_page(db: &Database, input: SeriesPageInput) -> AppResult<Seri
                 ],
             )?;
         } else {
-            conn.execute(
+            let changed = conn.execute(
                 "UPDATE series_pages SET
-                    page_index = ?2, page_role = ?3, title = ?4, copy_text = ?5,
+                    page_role = ?3, title = ?4, copy_text = ?5,
                     layout_hint = ?6, prompt = ?7, negative_prompt = ?8,
                     page_refs_json = ?9, updated_at = ?10
-                 WHERE id = ?1",
+                 WHERE id = ?1 AND series_id = ?2",
                 params![
                     id,
-                    input.page_index,
+                    input.series_id,
                     input.page_role,
                     input.title,
                     input.copy_text,
@@ -452,6 +445,9 @@ pub fn save_series_page(db: &Database, input: SeriesPageInput) -> AppResult<Seri
                     now
                 ],
             )?;
+            if changed == 0 {
+                return Err(AppError::NotFound(format!("页面不存在: {id}")));
+            }
         }
         Ok(())
     })?;
@@ -487,8 +483,11 @@ pub fn set_series_page_active_asset(
     db.with_conn(|conn| {
         let found: Option<(String, String, String)> = conn
             .query_row(
-                "SELECT generation_id, file_path, thumb_path FROM assets WHERE id = ?1",
-                params![asset_id],
+                "SELECT a.generation_id, a.file_path, a.thumb_path FROM assets a
+                 JOIN series_pages sp ON sp.id = ?2
+                 WHERE a.id = ?1 AND (a.series_page_id = sp.id
+                    OR (a.series_page_id IS NULL AND a.id = sp.asset_id))",
+                params![asset_id, page_id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?;
@@ -556,6 +555,9 @@ pub fn get_series_page_delete_summary(
 pub fn delete_series_page(db: &Database, page_id: &str) -> AppResult<Vec<(String, String)>> {
     db.with_conn_mut(|conn| {
         let tx = conn.transaction()?;
+        let series_id: String = tx.query_row(
+            "SELECT series_id FROM series_pages WHERE id = ?1", [page_id], |row| row.get(0),
+        ).optional()?.ok_or_else(|| AppError::NotFound(format!("页面不存在: {page_id}")))?;
 
         let mut asset_rows = Vec::new();
         {
@@ -603,6 +605,14 @@ pub fn delete_series_page(db: &Database, page_id: &str) -> AppResult<Vec<(String
         }
 
         tx.execute("DELETE FROM series_pages WHERE id = ?1", params![page_id])?;
+        tx.execute(
+            "WITH ordered AS (
+                SELECT id, row_number() OVER (ORDER BY page_index, created_at, id) - 1 AS pos
+                FROM series_pages WHERE series_id = ?1
+             ) UPDATE series_pages SET page_index = ordered.pos, updated_at = ?2
+               FROM ordered WHERE series_pages.id = ordered.id AND page_index != ordered.pos",
+            params![series_id, Utc::now().timestamp_millis()],
+        )?;
         tx.commit()?;
         Ok(deleted_files)
     })
@@ -616,11 +626,21 @@ pub fn reorder_series_pages(
     let now = Utc::now().timestamp_millis();
     db.with_conn_mut(|conn| {
         let tx = conn.transaction()?;
+        let count: usize = tx.query_row(
+            "SELECT COUNT(*) FROM series_pages WHERE series_id = ?1", [series_id], |row| row.get(0),
+        )?;
+        let invalid_order = || AppError::Validation("套图页面列表已变化，请刷新后重试".into());
+        let mut seen = std::collections::HashSet::new();
+        if count != ordered_page_ids.len() {
+            return Err(invalid_order());
+        }
         for (idx, page_id) in ordered_page_ids.iter().enumerate() {
-            tx.execute(
+            if !seen.insert(page_id) || tx.execute(
                 "UPDATE series_pages SET page_index = ?1, updated_at = ?2 WHERE id = ?3 AND series_id = ?4",
                 params![idx as i64, now, page_id, series_id],
-            )?;
+            )? != 1 {
+                return Err(invalid_order());
+            }
         }
         tx.commit()?;
         Ok(())
@@ -685,6 +705,7 @@ fn map_series_project_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SeriesPro
         status: row.get(14)?,
         created_at: row.get(15)?,
         updated_at: row.get(16)?,
+        page_count: row.get(17)?,
     })
 }
 

@@ -379,7 +379,12 @@ impl Database {
                 [],
             )?;
             conn.execute_batch(
-                "UPDATE generations
+                "CREATE INDEX IF NOT EXISTS idx_assets_generation ON assets(generation_id);
+                 CREATE INDEX IF NOT EXISTS idx_pages_generation ON series_pages(generation_id);
+                 CREATE INDEX IF NOT EXISTS idx_pages_asset ON series_pages(asset_id);
+                 CREATE INDEX IF NOT EXISTS idx_drafts_recent ON generations(created_at DESC, id DESC)
+                   WHERE series_id IS NULL AND series_page_id IS NULL AND status != 'succeeded';
+                 UPDATE generations
                  SET series_id = (
                        SELECT sp.series_id FROM series_pages sp
                        WHERE sp.generation_id = generations.id

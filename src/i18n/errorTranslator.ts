@@ -86,6 +86,8 @@ const EXACT_DETAIL_TRANSLATIONS: Record<string, string> = {
   "规划模型未返回有效内容": "Planner model did not return valid content",
   "请先为该套图选择生图模型": "Please select an image model for this series first",
   "没有待生成的页面": "No pending pages to generate",
+  "部分页面生成失败，请查看分镜详情": "Some pages failed to generate. Check the page details.",
+  "套图页面列表已变化，请刷新后重试": "The series pages have changed. Refresh and try again.",
   "当前套图尚无已完成的图片可导出": "No completed images in this series to export yet",
   "请至少填写标题、上传示例图或输入 Prompt 内容":
     "Please enter a title, upload a sample image, or enter a prompt",

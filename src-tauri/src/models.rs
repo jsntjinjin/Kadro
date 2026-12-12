@@ -428,6 +428,7 @@ pub struct PackFacets {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SeriesProject {
     pub id: String,
+    pub page_count: i64,
     pub title: String,
     pub topic: String,
     pub series_type: String, // "xiaohongshu" | "knowledge_card" | "tutorial" | "comic" | "ecommerce"

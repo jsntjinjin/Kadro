@@ -38,7 +38,7 @@ export function renderTemplatePrompt(
   const defaults = new Map(variables.map((v) => [v.key, v.default_value]));
   return templatePrompt.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (raw, rawKey: string) => {
     const key = rawKey.trim();
-    const override = (values[key] ?? "").trim();
+    const override = Object.prototype.hasOwnProperty.call(values, key) ? (values[key] ?? "").trim() : "";
     if (override) return override;
     const fallback = (defaults.get(key) ?? "").trim();
     if (fallback) return fallback;

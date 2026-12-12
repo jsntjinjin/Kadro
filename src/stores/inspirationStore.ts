@@ -5,6 +5,8 @@ import { api } from "@/lib/tauri-api";
 import type { InspirationTemplate, InspirationTemplateInput } from "@/types";
 import { useSettingsStore } from "./settingsStore";
 
+let latestRequest = 0;
+
 interface InspirationState {
   items: InspirationTemplate[];
   search: string;
@@ -36,7 +38,10 @@ export const useInspirationStore = create<InspirationState>((set, get) => ({
   setFavoritesOnly: (favoritesOnly) => set({ favoritesOnly }),
 
   loadInspirations: async () => {
+    const request = ++latestRequest;
     const { search, selectedCategory, favoritesOnly } = get();
+    const stale = () => request !== latestRequest || search !== get().search ||
+      selectedCategory !== get().selectedCategory || favoritesOnly !== get().favoritesOnly;
     set({ loading: true });
     try {
       const items = await api.listInspirations({
@@ -45,8 +50,9 @@ export const useInspirationStore = create<InspirationState>((set, get) => ({
         favorites_only: favoritesOnly,
         limit: 300,
       });
-      set({ items, loading: false });
+      if (!stale()) set({ items, loading: false });
     } catch (err) {
+      if (stale()) return;
       set({ loading: false });
       useSettingsStore
         .getState()
@@ -70,16 +76,17 @@ export const useInspirationStore = create<InspirationState>((set, get) => ({
   deleteInspiration: async (id) => {
     await api.deleteInspiration(id);
     set((s) => ({ items: s.items.filter((item) => item.id !== id) }));
+    if (get().loading) await get().loadInspirations();
     useSettingsStore.getState().pushToast("info", t("inspirations.toast.deleted"));
   },
 
   toggleFavorite: async (id) => {
     const next = await api.toggleInspirationFavorite(id);
     set((s) => ({
-      items: s.items.map((item) =>
-        item.id === id ? { ...item, is_favorite: next } : item,
-      ),
+      items: s.favoritesOnly && !next ? s.items.filter((item) => item.id !== id)
+        : s.items.map((item) => item.id === id ? { ...item, is_favorite: next } : item),
     }));
+    if (get().loading) await get().loadInspirations();
   },
 
   markUsed: async (id) => {

@@ -31,6 +31,7 @@ export const enGallery: Record<keyof typeof zhGallery, string> = {
   "gallery.toolbar.favoritesOnly": "Favorites",
   "gallery.toolbar.counts": "{{entries}} items · {{images}} images",
   "gallery.empty": "No matching records in Gallery",
+  "gallery.loadMore": "Load More",
 
   "gallery.card.stackBadgePending": "Series · 0/{{total}} pending",
   "gallery.card.stackBadgePartial": "Series · {{done}}/{{total}} done",

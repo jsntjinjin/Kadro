@@ -168,7 +168,7 @@ export function PolishDrawer() {
             </div>
           )}
           <div className="mb-2 flex justify-between">
-            <Button size="sm" variant="ghost" onClick={clearTurns} disabled={polishTurns.length === 0}>
+            <Button size="sm" variant="ghost" onClick={clearTurns} disabled={isStreaming || polishTurns.length === 0}>
               <Trash2 className="h-3 w-3" />
               {t("studio.polish.clearHistory")}
             </Button>
@@ -182,7 +182,7 @@ export function PolishDrawer() {
                 if (inlineHint) setInlineHint(null);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                   e.preventDefault();
                   void handleSend();
                 }

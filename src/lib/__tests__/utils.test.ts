@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useGalleryStore } from "@/stores/galleryStore";
+import { usePackStore } from "@/stores/packStore";
+import { parseJsonSafe, useSeriesStore } from "@/stores/seriesStore";
+import { useInspirationStore } from "@/stores/inspirationStore";
 import {
+  api,
   buildStudioUrl,
   packImageUrl,
   packThumbUrl,
@@ -18,6 +23,7 @@ import {
 } from "../presets";
 import {
   buildGalleryModalSteps,
+  countGalleryImages,
   filterRecentGalleryItems,
   groupGalleryEntries,
 } from "../gallery-grouping";
@@ -260,6 +266,7 @@ function mockSeriesWithPages(
       topic: title,
       series_type: "xiaohongshu",
       target_count: pages.length,
+      page_count: pages.length,
       target_lang: "zh",
       style_bible: "",
       recipe_blocks_json: "{}",
@@ -276,6 +283,153 @@ function mockSeriesWithPages(
     pages,
   };
 }
+
+describe("series isolation", () => {
+  const first = mockSeriesWithPages("one", "First", [mockSeriesPage("page", "one", 0)]);
+  const second = mockSeriesWithPages("two", "Second", []);
+  const series = useSeriesStore.getState;
+
+  beforeEach(() => useSeriesStore.setState({ activeSeries: first }));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useSeriesStore.setState(useSeriesStore.getInitialState(), true);
+  });
+
+  it("keeps the latest selection when the first response arrives last", async () => {
+    let finish!: (value: SeriesWithPages) => void;
+    vi.spyOn(api, "getSeriesWithPages")
+      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(second);
+    const pending = series().selectSeries("one");
+    await series().selectSeries("two");
+    finish(first);
+    await pending;
+    expect(series().activeSeries).toEqual(second);
+  });
+
+  it("does not apply pending project or page writes to another series", async () => {
+    vi.spyOn(api, "saveSeries").mockResolvedValue({ ...first.project, title: "edited" });
+    vi.spyOn(api, "saveSeriesPage").mockResolvedValue(mockSeriesPage("new", "one", 1));
+    const save = series().saveProjectPatch({ title: "edited" });
+    const add = series().addBlankPage();
+    useSeriesStore.setState({ activeSeries: second });
+    await Promise.all([save, add]);
+    expect(series().activeSeries).toEqual(second);
+  });
+
+  it("counts a page only once when refreshed during creation and preserves the planning target", async () => {
+    const page = mockSeriesPage("new", "one", 1);
+    const project = { ...first.project, target_count: 6, page_count: 2 };
+    vi.spyOn(api, "saveSeriesPage").mockResolvedValue(page);
+    const pending = series().addBlankPage();
+    useSeriesStore.setState({ seriesList: [project], activeSeries: { project, pages: [...first.pages, page] } });
+    await pending;
+    expect(series().seriesList[0]).toMatchObject({ page_count: 2, target_count: 6 });
+    expect(series().activeSeries?.pages).toHaveLength(2);
+  });
+
+  it("ignores a stale page deletion after switching projects", async () => {
+    const remove = vi.spyOn(api, "deleteSeriesPage").mockResolvedValue(0);
+    useSeriesStore.setState({ activeSeries: second });
+    await series().deletePage("page");
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("does not reselect a background project after a generation event", async () => {
+    vi.spyOn(api, "getSeriesWithPages").mockResolvedValueOnce(second).mockResolvedValueOnce(first);
+    const pending = series().selectSeries("two");
+    series().handlePageEvent({ ...first.pages[0], page_id: "page", status: "succeeded" });
+    await pending;
+    expect(series().activeSeries).toEqual(second);
+  });
+
+  it("rejects null and incompatible JSON containers", () => {
+    expect(parseJsonSafe("null", [])).toEqual([]);
+    expect(parseJsonSafe("{}", [])).toEqual([]);
+    expect(parseJsonSafe("[]", { size: "3:4" })).toEqual({ size: "3:4" });
+    expect(parseJsonSafe('[null,1,{"id":"ok"}]', [])).toEqual([{ id: "ok" }]);
+  });
+});
+
+describe("filtered requests", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    usePackStore.setState(usePackStore.getInitialState(), true);
+    useInspirationStore.setState(useInspirationStore.getInitialState(), true);
+  });
+
+  it("rejects old pack pages and preserves repeated filters", async () => {
+    const pack = usePackStore.getState;
+    const search = vi.spyOn(api, "searchPackItems").mockResolvedValue({ items: [], total: 7 });
+    const pending = pack().searchItems();
+    pack().setSearch("new");
+    await pending;
+    expect(pack().total).toBe(0);
+    await pack().searchItems();
+    pack().setSearch("new");
+    await pack().searchItems(120, true);
+    expect(pack().total).toBe(7);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps inspiration loading active until the latest request settles", async () => {
+    const inspirations = useInspirationStore.getState;
+    vi.spyOn(api, "listInspirations").mockResolvedValue([]);
+    const first = inspirations().loadInspirations();
+    inspirations().setSearch("new");
+    const second = inspirations().loadInspirations();
+    await first;
+    await second;
+    expect(inspirations().loading).toBe(false);
+  });
+});
+
+describe("gallery store", () => {
+  const item = mockGalleryItem("visible", 100);
+  const gallery = useGalleryStore.getState;
+  beforeEach(() => {
+    vi.spyOn(api, "listGallery").mockResolvedValue([]);
+    vi.spyOn(api, "listAllSeriesWithPages").mockResolvedValue([]);
+    vi.spyOn(api, "listUngeneratedGenerations").mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useGalleryStore.setState(useGalleryStore.getInitialState(), true);
+  });
+
+  it("never deletes sibling assets hidden by a filter", async () => {
+    vi.spyOn(api, "deleteAsset").mockResolvedValue(undefined);
+    vi.spyOn(api, "deleteGeneration").mockResolvedValue(undefined);
+    useGalleryStore.setState({ items: [item], favoritesOnly: true });
+    await gallery().deleteAsset(item.asset.id);
+    expect(api.deleteAsset).toHaveBeenCalledWith(item.asset.id);
+    expect(api.deleteGeneration).not.toHaveBeenCalled();
+  });
+
+  it("ignores late responses", async () => {
+    let resolve!: (items: GalleryItem[]) => void;
+    vi.mocked(api.listGallery).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    const slow = gallery().loadGallery();
+    await gallery().loadGallery();
+    resolve([item]);
+    await slow;
+    expect(gallery().items).toEqual([]);
+    expect(gallery().loading).toBe(false);
+  });
+
+  it("keeps the last page accessible and resets the limit on search", async () => {
+    const items = [item, mockGalleryItem("older", 90)];
+    vi.mocked(api.listGallery).mockImplementation(async () => [...items]);
+    await gallery().loadGallery(1);
+    expect(gallery().items).toEqual([item]);
+    expect(gallery().hasMore).toBe(true);
+    await gallery().loadGallery(2);
+    expect(gallery().items).toEqual(items);
+    expect(gallery().hasMore).toBe(false);
+    gallery().setSearch("older");
+    expect(gallery().limit).toBe(useGalleryStore.getInitialState().limit);
+  });
+});
 
 describe("groupGalleryEntries", () => {
   const sample: GalleryItem[] = [
@@ -324,6 +478,30 @@ describe("groupGalleryEntries", () => {
     expect(entries[2].kind).toBe("single");
   });
 
+  it("opens the favorited older take on its original page without changing the active take", () => {
+    const older = mockGalleryItem("old", 120, "s1", 1);
+    older.asset.is_favorite = true;
+    const series = structuredClone(seriesMeta[0]);
+    series.pages[1].history_assets = [sample[0], older].map(({ asset, generation }) => ({
+      ...asset, asset_id: asset.id, generation_id: generation.id,
+    }));
+    const entries = groupGalleryEntries([older], [series], true, "all", "", true);
+    expect(entries).toMatchObject([{
+      coverItem: older, generatedCount: 1, pages: [{ page_index: 1, asset_id: "s1-p2" }],
+    }]);
+    expect(buildGalleryModalSteps(entries)).toEqual([
+      { kind: "stack_page", seriesId: "s1", pageId: "pg2", item: older },
+    ]);
+    expect(groupGalleryEntries([], [series], true, "all", "", true)).toEqual([]);
+  });
+
+  it("keeps only matching real drafts when search returns no images", () => {
+    const entries = groupGalleryEntries([], seriesMeta, true, "all", "Prompt-1");
+    expect(buildGalleryModalSteps(entries)).toEqual([
+      { kind: "stack_page", seriesId: "s2-draft", pageId: "pg4", item: null },
+    ]);
+  });
+
   it("keeps series ordered by creation time descending even when an older series has newer updates", () => {
     const newerImageForOlderSeries: GalleryItem[] = [
       mockGalleryItem("s1-p1", 9999, "s1", 0),
@@ -336,6 +514,14 @@ describe("groupGalleryEntries", () => {
     expect(groupGalleryEntries(sample, seriesMeta, false, "all")).toHaveLength(5);
     expect(groupGalleryEntries(sample, seriesMeta, true, "single")).toHaveLength(1);
     expect(groupGalleryEntries(sample, seriesMeta, false, "series")).toHaveLength(4);
+  });
+
+  it("counts filtered images without drafts in both gallery layouts", () => {
+    for (const stacked of [true, false]) {
+      expect(countGalleryImages(groupGalleryEntries(sample, seriesMeta, stacked, "all"))).toBe(3);
+      expect(countGalleryImages(groupGalleryEntries(sample, seriesMeta, stacked, "single"))).toBe(1);
+      expect(countGalleryImages(groupGalleryEntries(sample, seriesMeta, stacked, "series"))).toBe(2);
+    }
   });
 
   it("keeps multiple takes of the same page inside the series stack with newest page 0 as cover", () => {
@@ -462,6 +648,12 @@ import {
 } from "../inspiration-template";
 
 describe("inspiration template variables", () => {
+  it("ignores inherited properties when rendering template variables", () => {
+    expect(renderTemplatePrompt("{{constructor}} {{__proto__}}", {}, [
+      { key: "constructor", label: "角色", default_value: "画师" },
+    ])).toBe("画师 {{__proto__}}");
+  });
+
   it("extracts deduplicated Chinese and English variables and preserves existing labels", () => {
     const vars = extractTemplateVariables(
       "Editorial photo of {{subject}} holding {{ 道具 }} beside {{subject}} in {{scene}}",
@@ -848,6 +1040,30 @@ describe("studioStore.syncDefaultModels", () => {
       social_size_id: "size-3-4",
       social_size_label: "3:4 竖版",
     });
+  });
+
+  it("restores completed turns on interruption and ignores late stream updates", async () => {
+    const cancel = vi.spyOn(api, "cancelPromptStream").mockResolvedValue(true);
+    const previous = { refinedPrompt: "blue umbrella", polishTurns: [
+      { role: "user" as const, content: "blue", created_at: 1 },
+      { role: "assistant" as const, content: "blue umbrella", created_at: 2 },
+    ] };
+    for (const reason of ["cancel", "timeout", "empty"]) {
+      useStudioStore.setState({
+        activeStreamId: reason, activeStreamMode: "polish", streamBackup: previous,
+        polishTurns: [...previous.polishTurns, { role: "user", content: "add fog", created_at: 3 }],
+      });
+      const studio = useStudioStore.getState();
+      studio.handleStreamEvent(reason, "partial", false, null);
+      if (reason === "cancel") await studio.cancelStream();
+      else studio.handleStreamEvent(reason, "", true, reason === "timeout" ? reason : null);
+      studio.handleStreamEvent(reason, "late", true, null);
+      expect(useStudioStore.getState()).toMatchObject({
+        ...previous, activeStreamId: null, streamingText: "", streamBackup: null,
+      });
+    }
+    expect(cancel).toHaveBeenCalledWith("cancel");
+    cancel.mockRestore();
   });
 
   it("tracks streamingText and appends assistant reply to polishTurns after refine", () => {

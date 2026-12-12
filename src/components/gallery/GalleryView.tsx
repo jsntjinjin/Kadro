@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -30,6 +31,8 @@ import {
 import { formatAppError } from "@/i18n/errorTranslator";
 import {
   buildGalleryModalSteps,
+  countGalleryImages,
+  galleryPageItem,
   groupGalleryEntries,
   type GalleryFilterType,
 } from "@/lib/gallery-grouping";
@@ -41,7 +44,7 @@ import {
   vaultAssetUrl,
 } from "@/lib/tauri-api";
 import { cn, formatBytes, formatTimestamp } from "@/lib/utils";
-import { useGalleryStore } from "@/stores/galleryStore";
+import { galleryPageSize, useGalleryStore } from "@/stores/galleryStore";
 import { parseJsonSafe, useSeriesStore } from "@/stores/seriesStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
@@ -126,6 +129,9 @@ export function GalleryView() {
     items,
     seriesList,
     draftGenerations,
+    limit,
+    hasMore,
+    loading,
     search,
     favoritesOnly,
     stackSeries,
@@ -187,6 +193,7 @@ export function GalleryView() {
       ),
     [items, seriesList, stackSeries, filterType, search, favoritesOnly, draftGenerations],
   );
+  const imageCount = useMemo(() => countGalleryImages(entries), [entries]);
 
   // Resolve active stack / draft page / draft generation / item only from explicit selection
   const activeStack = useMemo(() => {
@@ -256,13 +263,8 @@ export function GalleryView() {
         ) {
           return activeStack.assetMap[selectedItem.asset.id];
         }
-        if (activeStackPage.asset_id && activeStack.assetMap[activeStackPage.asset_id]) {
-          return activeStack.assetMap[activeStackPage.asset_id];
-        }
-        const firstHist = activeStackPage.history_assets.find(
-          (h) => activeStack.assetMap[h.asset_id],
-        );
-        if (firstHist) return activeStack.assetMap[firstHist.asset_id];
+        const item = galleryPageItem(activeStackPage, activeStack.assetMap);
+        if (item) return item;
         return null; // Ungenerated page selected inside stack!
       }
       if (selectedItem && activeStack.assetMap[selectedItem.asset.id]) {
@@ -453,6 +455,17 @@ export function GalleryView() {
     await loadGallery();
   };
 
+  const favoriteButton = inspectedItem && (
+    <Button
+      size="sm"
+      variant="secondary"
+      aria-pressed={inspectedItem.asset.is_favorite}
+      onClick={() => void toggleFavorite(inspectedItem.asset.id)}
+    >
+      <Heart className={`h-3.5 w-3.5 ${inspectedItem.asset.is_favorite ? "fill-current" : ""}`} />
+      {inspectedItem.asset.is_favorite ? t("gallery.modal.favorited") : t("gallery.modal.favorite")}
+    </Button>
+  );
   const showInspector =
     entries.length > 0 &&
     (Boolean(inspectedItem) ||
@@ -709,15 +722,15 @@ export function GalleryView() {
             </Button>
 
             <span className="min-w-[116px] text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-muted)]">
-              {t("gallery.toolbar.counts", { entries: entries.length, images: items.length })}
+              {t("gallery.toolbar.counts", { entries: entries.length, images: imageCount })}
             </span>
           </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
-          {entries.length === 0 ? (
+          {entries.length === 0 && !hasMore ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
-              <p>{t("gallery.empty")}</p>
+              <p>{t(loading ? "common.loading" : "gallery.empty")}</p>
             </div>
           ) : (
             <MasonryGrid
@@ -759,11 +772,7 @@ export function GalleryView() {
                         setSelectedStackSeriesId(entry.seriesId);
                         const firstPage = entry.pages[0] ?? null;
                         setSelectedPageId(firstPage?.id ?? null);
-                        const matched =
-                          firstPage?.asset_id && entry.assetMap[firstPage.asset_id]
-                            ? entry.assetMap[firstPage.asset_id]
-                            : entry.coverItem;
-                        setSelectedItem(matched);
+                        setSelectedItem(firstPage ? galleryPageItem(firstPage, entry.assetMap) : entry.coverItem);
                       }}
                       className="group relative flex flex-col cursor-pointer"
                     >
@@ -1020,6 +1029,8 @@ export function GalleryView() {
                           e.stopPropagation();
                           void toggleFavorite(item.asset.id);
                         }}
+                        aria-pressed={item.asset.is_favorite}
+                        title={item.asset.is_favorite ? t("gallery.modal.favorited") : t("gallery.modal.favorite")}
                         className="absolute left-2 top-2 rounded-full border border-white/15 bg-black/60 p-1.5 text-white backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer"
                       >
                         <Heart
@@ -1045,6 +1056,14 @@ export function GalleryView() {
                 );
               }}
             />
+          )}
+          {hasMore && (
+            <div className="flex justify-center pt-4">
+              <Button variant="secondary" disabled={loading} onClick={() => void loadGallery(limit + galleryPageSize)}>
+                {loading ? <Loader2 className="size-4 animate-spin" /> : <ChevronDown className="size-4" />}
+                {t(loading ? "common.loading" : "gallery.loadMore")}
+              </Button>
+            </div>
           )}
         </div>
       </div>
@@ -1077,6 +1096,7 @@ export function GalleryView() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
+                  {favoriteButton}
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1100,19 +1120,18 @@ export function GalleryView() {
               {/* Filmstrip of ALL pages in stack (generated + ungenerated) */}
               <div className="flex gap-1.5 overflow-x-auto pb-1">
                 {activeStack.pages.length > 0
-                  ? activeStack.pages.map((page, idx) => {
+                  ? activeStack.pages.map((page) => {
                       const active = activeStackPage?.id === page.id;
+                      const pageItem = galleryPageItem(page, activeStack.assetMap);
+                      const thumb = pageItem?.asset.thumb_path ?? page.thumb_path;
+                      const takes = page.history_assets.filter((take) => activeStack.assetMap[take.asset_id]).length;
                       return (
                         <button
                           key={page.id}
                           type="button"
                           onClick={() => {
                             setSelectedPageId(page.id);
-                            if (page.asset_id && activeStack.assetMap[page.asset_id]) {
-                              setSelectedItem(activeStack.assetMap[page.asset_id]);
-                            } else {
-                              setSelectedItem(null);
-                            }
+                            setSelectedItem(pageItem);
                           }}
                           className={cn(
                             "relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-[var(--bg-canvas)] cursor-pointer transition-all",
@@ -1122,9 +1141,9 @@ export function GalleryView() {
                           )}
                           title={page.title}
                         >
-                          {page.thumb_path ? (
+                          {thumb ? (
                             <img
-                              src={vaultAssetUrl(page.thumb_path)}
+                              src={vaultAssetUrl(thumb)}
                               alt={page.title}
                               className="h-full w-full object-cover"
                             />
@@ -1134,11 +1153,11 @@ export function GalleryView() {
                             </span>
                           )}
                           <span className="absolute bottom-0 right-0 bg-black/75 px-1 text-[9px] text-white">
-                            #{idx + 1}
+                            #{page.page_index + 1}
                           </span>
-                          {page.history_assets.length > 1 && (
+                          {takes > 1 && (
                             <span className="absolute left-0 top-0 bg-black/75 px-1 text-[9px] text-white">
-                              ×{page.history_assets.length}
+                              ×{takes}
                             </span>
                           )}
                         </button>
@@ -1200,20 +1219,7 @@ export function GalleryView() {
                     {t("gallery.modal.belongingSeries")}
                   </Button>
                 )}
-                {inspectedItem && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void toggleFavorite(inspectedItem.asset.id)}
-                  >
-                    <Heart
-                      className={`h-3.5 w-3.5 ${inspectedItem.asset.is_favorite ? "fill-current" : ""}`}
-                    />
-                    {inspectedItem.asset.is_favorite
-                      ? t("gallery.modal.favorited")
-                      : t("gallery.modal.favorite")}
-                  </Button>
-                )}
+                {favoriteButton}
                 {(inspectedItem || activeDraftGeneration) && (
                   <Button
                     size="sm"
@@ -1284,7 +1290,7 @@ export function GalleryView() {
                       <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
                         <History className="h-3.5 w-3.5" />
                         {t("gallery.modal.pageVersions", {
-                          count: activeStackPage.history_assets.length,
+                          count: activeStackPage.history_assets.filter((take) => activeStack?.assetMap[take.asset_id]).length,
                         })}
                       </span>
                       {inspectedItem.asset.id !== activeStackPage.asset_id && (
@@ -1314,13 +1320,12 @@ export function GalleryView() {
                         const isActiveTake = hist.asset_id === activeStackPage.asset_id;
                         const ver = activeStackPage.history_assets.length - idx;
                         const fullHistItem = activeStack?.assetMap[hist.asset_id];
+                        if (!fullHistItem) return null;
                         return (
                           <button
                             key={hist.asset_id}
                             type="button"
-                            onClick={() => {
-                              if (fullHistItem) setSelectedItem(fullHistItem);
-                            }}
+                            onClick={() => setSelectedItem(fullHistItem)}
                             className={cn(
                               "relative h-12 w-12 shrink-0 overflow-hidden rounded border cursor-pointer",
                               isViewing

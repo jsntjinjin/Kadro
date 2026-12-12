@@ -64,6 +64,12 @@ function pageMatchesSearch(project: SeriesProject, page: SeriesPage, q: string):
   );
 }
 
+export function galleryPageItem(page: SeriesPage, assets: Record<string, GalleryItem>) {
+  if (page.asset_id && assets[page.asset_id]) return assets[page.asset_id];
+  const match = page.history_assets.find((take) => assets[take.asset_id]);
+  return match ? assets[match.asset_id] : null;
+}
+
 export function groupGalleryEntries(
   items: GalleryItem[],
   allSeries: SeriesWithPages[],
@@ -74,11 +80,9 @@ export function groupGalleryEntries(
   draftGenerations: GenerationRecord[] = [],
 ): GalleryEntry[] {
   const trimmedSearch = search.trim();
-  const assetById = new Map<string, GalleryItem>();
   const itemsBySeriesId = new Map<string, GalleryItem[]>();
 
   for (const item of items) {
-    assetById.set(item.asset.id, item);
     if (item.series_id) {
       const bucket = itemsBySeriesId.get(item.series_id);
       if (bucket) bucket.push(item);
@@ -151,18 +155,21 @@ export function groupGalleryEntries(
         assetMap[it.asset.id] = it;
       }
 
+      const pages = favoritesOnly || trimmedSearch
+        ? s.pages.filter((page) => galleryPageItem(page, assetMap) ||
+            (!favoritesOnly && !page.asset_id && !page.history_assets.length &&
+              pageMatchesSearch(s.project, page, trimmedSearch)))
+        : s.pages;
+      if (!pages.length && !sortedItems.length) continue;
       let coverItem: GalleryItem | null = null;
-      for (const p of s.pages) {
-        if (p.asset_id && assetMap[p.asset_id]) {
-          coverItem = assetMap[p.asset_id];
-          break;
-        }
+      let generatedCount = 0;
+      for (const page of pages) {
+        const item = galleryPageItem(page, assetMap);
+        coverItem ??= item;
+        if (item || (page.asset_id && page.thumb_path)) generatedCount++;
       }
-      if (!coverItem) {
-        coverItem = sortedItems[0] ?? null;
-      }
-
-      const generatedCount = s.pages.filter((p) => Boolean(p.asset_id && p.thumb_path)).length;
+      coverItem ??= sortedItems[0] ?? null;
+      if (!pages.length) generatedCount = sortedItems.length;
       const latestCreatedAt = s.project.created_at;
 
       entries.push({
@@ -171,7 +178,7 @@ export function groupGalleryEntries(
         seriesId: s.project.id,
         seriesTitle: s.project.title || t("common.untitledSeries"),
         project: s.project,
-        pages: s.pages,
+        pages,
         items: sortedItems,
         assetMap,
         coverItem,
@@ -235,6 +242,7 @@ export function groupGalleryEntries(
           topic: "",
           series_type: "xiaohongshu",
           target_count: sorted.length,
+          page_count: sorted.length,
           target_lang: "zh",
           style_bible: "",
           recipe_blocks_json: "{}",
@@ -271,6 +279,15 @@ export function groupGalleryEntries(
   return entries.sort((a, b) => b.latestCreatedAt - a.latestCreatedAt);
 }
 
+export function countGalleryImages(entries: GalleryEntry[]): number {
+  let count = 0;
+  for (const entry of entries) {
+    if (entry.kind === "single") count++;
+    if (entry.kind === "series_stack") count += entry.items.length;
+  }
+  return count;
+}
+
 export type GalleryModalStep =
   | { kind: "single"; item: GalleryItem }
   | { kind: "stack_page"; seriesId: string; pageId: string | null; item: GalleryItem | null }
@@ -285,17 +302,11 @@ export function buildGalleryModalSteps(entries: GalleryEntry[]): GalleryModalSte
     } else if (entry.kind === "series_stack") {
       if (entry.pages.length > 0) {
         for (const page of entry.pages) {
-          let pageItem: GalleryItem | null =
-            page.asset_id && entry.assetMap[page.asset_id] ? entry.assetMap[page.asset_id] : null;
-          if (!pageItem) {
-            const firstHist = page.history_assets.find((h) => entry.assetMap[h.asset_id]);
-            if (firstHist) pageItem = entry.assetMap[firstHist.asset_id];
-          }
           steps.push({
             kind: "stack_page",
             seriesId: entry.seriesId,
             pageId: page.id,
-            item: pageItem,
+            item: galleryPageItem(page, entry.assetMap),
           });
         }
       } else {

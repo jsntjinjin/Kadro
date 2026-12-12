@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
 import { usePackStore } from "@/stores/packStore";
+import { useSeriesStore } from "@/stores/seriesStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
 import type { PackItem } from "@/types";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
 import {
   Dialog,
+  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -26,10 +28,24 @@ import {
   SelectValue,
 } from "@/components/ui/Primitives";
 
-export function PackQuickDrawer() {
+export function PackPicker({ series = false }: { series?: boolean }) {
   const { locale, t } = useI18n();
-  const { packDrawerOpen, setPackDrawerOpen, injectPackItem } = useStudioStore();
-  const { setActiveTab } = useSettingsStore();
+  const target = useSeriesStore((state) => state.packPickerTarget);
+  const drawerOpen = useStudioStore((state) => state.packDrawerOpen);
+  const open = series ? Boolean(target) : drawerOpen;
+  const Content = series ? DialogContent : SheetContent;
+  const injectLabel = t(series ? "series.packPicker.use" : "studio.packDrawer.inject");
+  const { setActiveTab } = useSettingsStore.getState();
+  const sfwOnly = useSettingsStore((state) => state.settings.sfw_only);
+  function close() {
+    if (series) useSeriesStore.getState().setPackPickerTarget(null);
+    else useStudioStore.getState().setPackDrawerOpen(false);
+  }
+  function injectPackItem(item: PackItem) {
+    if (!series) return useStudioStore.getState().injectPackItem(item);
+    void useSeriesStore.getState().injectPackItemToTarget(item);
+    close();
+  }
   const {
     packs,
     items,
@@ -51,18 +67,17 @@ export function PackQuickDrawer() {
   const [detailItem, setDetailItem] = useState<PackItem | null>(null);
 
   useEffect(() => {
-    if (packDrawerOpen) {
-      void loadPacksAndSearch();
-    }
-  }, [packDrawerOpen, selectedPackId]);
+    if (open) void loadPacksAndSearch();
+    else setDetailItem(null);
+  }, [open, selectedPackId, sfwOnly]);
 
   useEffect(() => {
-    if (!packDrawerOpen) return;
+    if (!open) return;
     const timer = setTimeout(() => {
       void searchItems(0, false);
     }, 180);
     return () => clearTimeout(timer);
-  }, [packDrawerOpen, search, selectedCategory, selectedRole]);
+  }, [open, search, selectedCategory, selectedRole]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -70,7 +85,7 @@ export function PackQuickDrawer() {
   useEffect(() => {
     const root = scrollRef.current;
     const target = loadMoreRef.current;
-    if (!packDrawerOpen || !root || !target || loading || items.length >= total) return;
+    if (!open || !root || !target || loading || items.length >= total) return;
     if (typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
@@ -83,14 +98,15 @@ export function PackQuickDrawer() {
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [packDrawerOpen, packs.length, loading, items.length, total, searchItems]);
+  }, [open, packs.length, loading, items.length, total, searchItems]);
 
   return (
-    <Dialog open={packDrawerOpen} onOpenChange={setPackDrawerOpen}>
-      <SheetContent className="w-[540px]">
-        <DialogHeader className="atelier-header mb-0 p-4 pr-12">
-          <DialogTitle>{t("studio.packDrawer.title", { total })}</DialogTitle>
-          <DialogDescription>{t("studio.packDrawer.desc")}</DialogDescription>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
+      <Content className={series ? "max-w-3xl" : "w-[540px]"}>
+        <DialogHeader className={series ? undefined : "atelier-header mb-0 p-4 pr-12"}>
+          <DialogTitle>{t(!series ? "studio.packDrawer.title" : target?.type === "global"
+            ? "series.packPicker.titleGlobal" : "series.packPicker.titlePage", { total })}</DialogTitle>
+          <DialogDescription>{t(series ? "series.packPicker.desc" : "studio.packDrawer.desc")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
@@ -100,7 +116,7 @@ export function PackQuickDrawer() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("studio.packDrawer.searchPlaceholder")}
+              placeholder={t(series ? "series.packPicker.searchPlaceholder" : "studio.packDrawer.searchPlaceholder")}
               className="atelier-input h-8 w-full rounded-lg pl-8 pr-3 text-xs"
             />
           </div>
@@ -162,20 +178,20 @@ export function PackQuickDrawer() {
         {packs.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-xs text-[var(--text-secondary)]">
-              {t("studio.packDrawer.emptyPacks")}
+              {t(series ? "series.packPicker.emptyPacks" : "studio.packDrawer.emptyPacks")}
             </p>
             <Button
               variant="primary"
               onClick={() => {
-                setPackDrawerOpen(false);
+                close();
                 setActiveTab("packs");
               }}
             >
-              {t("studio.packDrawer.goMount")}
+              {t(series ? "series.packPicker.goMount" : "studio.packDrawer.goMount")}
             </Button>
           </div>
         ) : (
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
+          <div ref={scrollRef} className={series ? "h-[420px] overflow-y-auto overflow-x-hidden pr-1" : "min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3"}>
             {items.length === 0 && !loading ? (
               <div className="flex h-full items-center justify-center py-10 text-xs text-[var(--text-muted)]">
                 {t("studio.packDrawer.noResults")}
@@ -185,8 +201,8 @@ export function PackQuickDrawer() {
                 <MasonryGrid
                   items={items}
                   getKey={(item) => item.id}
-                  minColumnWidth={200}
-                  maxColumns={2}
+                  minColumnWidth={series ? 190 : 200}
+                  maxColumns={series ? 3 : 2}
                   minColumns={2}
                   gap={10}
                   strategy="row-order"
@@ -246,7 +262,7 @@ export function PackQuickDrawer() {
                               onClick={() => injectPackItem(item)}
                             >
                               <Plus className="h-3 w-3" />
-                              {t("studio.packDrawer.inject")}
+                              {injectLabel}
                             </Button>
                           </div>
 
@@ -302,7 +318,7 @@ export function PackQuickDrawer() {
             )}
           </div>
         )}
-      </SheetContent>
+      </Content>
 
       <PackItemDetailDialog
         item={detailItem}
@@ -312,7 +328,7 @@ export function PackQuickDrawer() {
           setDetailItem(null);
         }}
         onSelectTag={(tag) => setSearch(tag)}
-        injectLabel={t("studio.packDrawer.inject")}
+        injectLabel={injectLabel}
       />
     </Dialog>
   );

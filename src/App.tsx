@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { t, useI18n } from "@/i18n";
 import { formatAppError } from "@/i18n/errorTranslator";
 import { api } from "@/lib/tauri-api";
 import { useGalleryStore } from "@/stores/galleryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useStudioStore } from "@/stores/studioStore";
-import { GalleryView } from "@/components/gallery/GalleryView";
-import { InspirationsView } from "@/components/inspirations/InspirationsView";
 import { AppShell } from "@/components/layout/AppShell";
-import { PacksView } from "@/components/packs/PacksView";
-import { SeriesView } from "@/components/series/SeriesView";
-import { SettingsView } from "@/components/settings/SettingsView";
-import { StudioView } from "@/components/studio/StudioView";
-import { TooltipProvider } from "@/components/ui/Primitives";
 import { useSeriesStore } from "@/stores/seriesStore";
+
+const views = {
+  studio: lazy(() => import("@/components/studio/StudioView").then(({ StudioView }) => ({ default: StudioView }))),
+  gallery: lazy(() => import("@/components/gallery/GalleryView").then(({ GalleryView }) => ({ default: GalleryView }))),
+  inspirations: lazy(() => import("@/components/inspirations/InspirationsView").then(({ InspirationsView }) => ({ default: InspirationsView }))),
+  packs: lazy(() => import("@/components/packs/PacksView").then(({ PacksView }) => ({ default: PacksView }))),
+  series: lazy(() => import("@/components/series/SeriesView").then(({ SeriesView }) => ({ default: SeriesView }))),
+  settings: lazy(() => import("@/components/settings/SettingsView").then(({ SettingsView }) => ({ default: SettingsView }))),
+};
 
 interface QuitPromptState {
   seq: number;
@@ -22,9 +24,11 @@ interface QuitPromptState {
 }
 
 export function App() {
-  const { activeTab, initialized, bootstrap, pushToast } = useSettingsStore();
-  const { syncDefaultModels, handleStreamEvent, refreshJobs } = useStudioStore();
-  const { loadGallery } = useGalleryStore();
+  const View = views[useSettingsStore((state) => state.activeTab)];
+  const initialized = useSettingsStore((state) => state.initialized);
+  const { bootstrap, pushToast } = useSettingsStore.getState();
+  const { syncDefaultModels, handleStreamEvent, refreshJobs } = useStudioStore.getState();
+  const { loadGallery } = useGalleryStore.getState();
   const { t: translate } = useI18n();
   const [quitPrompt, setQuitPrompt] = useState<QuitPromptState | null>(null);
   const quitTimerRef = useRef<number | null>(null);
@@ -49,22 +53,17 @@ export function App() {
 
   useEffect(() => {
     let disposed = false;
-    let unlistenStream: (() => void) | undefined;
-    let unlistenJob: (() => void) | undefined;
-    let unlistenSeriesPage: (() => void) | undefined;
-    let unlistenQuitPrompt: (() => void) | undefined;
+    const listeners: Array<() => void> = [];
+    const register = (unsubscribe: () => void) => {
+      if (disposed) unsubscribe();
+      else listeners.push(unsubscribe);
+    };
 
     void api
       .onPromptStream((ev) => {
         handleStreamEvent(ev.stream_id, ev.full_text, ev.done, ev.error);
       })
-      .then((fn) => {
-        if (disposed) {
-          fn();
-        } else {
-          unlistenStream = fn;
-        }
-      });
+      .then(register);
 
     void api
       .onJobUpdated((ev) => {
@@ -104,13 +103,7 @@ export function App() {
           }
         }
       })
-      .then((fn) => {
-        if (disposed) {
-          fn();
-        } else {
-          unlistenJob = fn;
-        }
-      });
+      .then(register);
 
     void api
       .onSeriesPageUpdated((ev) => {
@@ -119,13 +112,7 @@ export function App() {
           void loadGallery();
         }
       })
-      .then((fn) => {
-        if (disposed) {
-          fn();
-        } else {
-          unlistenSeriesPage = fn;
-        }
-      });
+      .then(register);
 
     void api
       .onQuitConfirmPrompt((ev) => {
@@ -143,20 +130,11 @@ export function App() {
           quitTimerRef.current = null;
         }, timeoutMs);
       })
-      .then((fn) => {
-        if (disposed) {
-          fn();
-        } else {
-          unlistenQuitPrompt = fn;
-        }
-      });
+      .then(register);
 
     return () => {
       disposed = true;
-      unlistenStream?.();
-      unlistenJob?.();
-      unlistenSeriesPage?.();
-      unlistenQuitPrompt?.();
+      listeners.forEach((unsubscribe) => unsubscribe());
       if (quitTimerRef.current !== null) {
         window.clearTimeout(quitTimerRef.current);
         quitTimerRef.current = null;
@@ -165,14 +143,11 @@ export function App() {
   }, [handleStreamEvent, refreshJobs, loadGallery, pushToast]);
 
   return (
-    <TooltipProvider delayDuration={250}>
+    <>
       <AppShell>
-        {activeTab === "studio" && <StudioView />}
-        {activeTab === "series" && <SeriesView />}
-        {activeTab === "gallery" && <GalleryView />}
-        {activeTab === "inspirations" && <InspirationsView />}
-        {activeTab === "packs" && <PacksView />}
-        {activeTab === "settings" && <SettingsView />}
+        <Suspense fallback={<div role="status" className="m-auto text-sm text-[var(--text-muted)]">{translate("common.loading")}</div>}>
+          <View />
+        </Suspense>
       </AppShell>
 
       {quitPrompt && (
@@ -212,7 +187,7 @@ export function App() {
           </div>
         </div>
       )}
-    </TooltipProvider>
+    </>
   );
 }
 

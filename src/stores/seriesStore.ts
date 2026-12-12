@@ -98,10 +98,23 @@ function projectToInput(p: SeriesProject, patch: Partial<SeriesProjectInput> = {
 
 export function parseJsonSafe<T>(raw: string, fallback: T): T {
   try {
-    return JSON.parse(raw) as T;
+    const value = JSON.parse(raw);
+    if (value == null || typeof value !== typeof fallback || Array.isArray(value) !== Array.isArray(fallback)) return fallback;
+    if (Array.isArray(value)) return value.filter((item) => item && typeof item === "object" && !Array.isArray(item)) as T;
+    return value;
   } catch {
     return fallback;
   }
+}
+
+let selection = 0;
+let refresh = 0;
+
+async function refreshPages(seriesId: string) {
+  const request = ++refresh;
+  const { pages } = await api.getSeriesWithPages(seriesId);
+  useSeriesStore.setState((state) => request === refresh && state.activeSeries?.project.id === seriesId
+    ? { activeSeries: { project: { ...state.activeSeries.project, page_count: pages.length }, pages } } : state);
 }
 
 export const useSeriesStore = create<SeriesState>((set, get) => ({
@@ -116,22 +129,25 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
   setLightboxUrl: (lightboxUrl) => set({ lightboxUrl }),
 
   loadSeriesList: async () => {
+    const request = selection;
     const list = await api.listSeries();
     set({ seriesList: list });
+    if (request !== selection) return;
     const current = get().activeSeries;
-    if (!current && list.length > 0) {
-      await get().selectSeries(list[0].id);
-    } else if (current && !list.some((s) => s.id === current.project.id)) {
-      set({ activeSeries: list[0] ? await api.getSeriesWithPages(list[0].id) : null });
+    if (!current || !list.some((item) => item.id === current.project.id)) {
+      if (list.length) await get().selectSeries(list[0].id);
+      else set({ activeSeries: null, packPickerTarget: null, lightboxUrl: null });
     }
   },
 
   selectSeries: async (seriesId) => {
+    const request = ++selection;
     const data = await api.getSeriesWithPages(seriesId);
-    set({ activeSeries: data });
+    if (request === selection) set({ activeSeries: data, packPickerTarget: null, lightboxUrl: null });
   },
 
   createNewSeries: async () => {
+    const request = ++selection;
     const { models, settings, pushToast } = useSettingsStore.getState();
     const promptModelId =
       settings.default_prompt_model_id ||
@@ -169,7 +185,9 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       });
       const full = await api.getSeriesWithPages(created.id);
       const list = await api.listSeries();
-      set({ seriesList: list, activeSeries: full });
+      set({ seriesList: list });
+      if (request !== selection) return null;
+      set({ activeSeries: full, packPickerTarget: null, lightboxUrl: null });
       return full;
     } catch (err) {
       pushToast("error", t("series.toast.createFailed", { error: formatAppError(err) }));
@@ -182,7 +200,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     if (!active) return;
     const updated = await api.saveSeries(projectToInput(active.project, patch));
     set((s) => ({
-      activeSeries: s.activeSeries ? { ...s.activeSeries, project: updated } : null,
+      activeSeries: s.activeSeries?.project.id === updated.id ? { ...s.activeSeries, project: updated } : s.activeSeries,
       seriesList: s.seriesList.map((item) => (item.id === updated.id ? updated : item)),
     }));
   },
@@ -191,15 +209,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     const { pushToast } = useSettingsStore.getState();
     try {
       const deletedCount = await api.deleteSeries(seriesId);
-      const list = await api.listSeries();
-      const wasActive = get().activeSeries?.project.id === seriesId;
-      const nextActive =
-        wasActive && list[0]
-          ? await api.getSeriesWithPages(list[0].id)
-          : wasActive
-            ? null
-            : get().activeSeries;
-      set({ seriesList: list, activeSeries: nextActive });
+      await get().loadSeriesList();
       await useGalleryStore.getState().loadGallery();
       pushToast(
         "info",
@@ -214,6 +224,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
   },
 
   runAiPlan: async () => {
+    if (get().planning) return;
     const { pushToast, models, settings } = useSettingsStore.getState();
     let active = get().activeSeries;
     if (!active) {
@@ -234,6 +245,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       return;
     }
 
+    const request = selection;
     set({ planning: true });
     try {
       const parsedRecipe = parseJsonSafe<RecipeBlocks>(p.recipe_blocks_json, EMPTY_RECIPE);
@@ -254,7 +266,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
           projectToInput(p, { recipe_blocks_json: JSON.stringify(syncedRecipe) }),
         );
         set((s) => ({
-          activeSeries: s.activeSeries ? { ...s.activeSeries, project: updatedProject } : null,
+          activeSeries: s.activeSeries?.project.id === p.id ? { ...s.activeSeries, project: updatedProject } : s.activeSeries,
           seriesList: s.seriesList.map((item) =>
             item.id === updatedProject.id ? updatedProject : item,
           ),
@@ -272,7 +284,10 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
         global_refs: parseJsonSafe<ReferenceImageSlot[]>(p.global_refs_json, []),
       });
       const list = await api.listSeries();
-      set({ activeSeries: planned, seriesList: list, planning: false });
+      set({ seriesList: list, planning: false });
+      if (request === selection && get().activeSeries?.project.id === p.id) {
+        set({ activeSeries: planned, packPickerTarget: null, lightboxUrl: null });
+      }
       void useGalleryStore.getState().loadGallery();
       if (planned.project.id !== p.id) {
         pushToast(
@@ -336,24 +351,27 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       negative_prompt: "",
       page_refs_json: "[]",
     });
-    set((s) => ({
-      activeSeries: s.activeSeries
-        ? { ...s.activeSeries, pages: [...s.activeSeries.pages, created] }
-        : null,
-    }));
+    set((state) => {
+      const current = state.activeSeries;
+      if (current?.project.id !== created.series_id) return state;
+      const pages = current.pages.some((page) => page.id === created.id) ? current.pages : [...current.pages, created];
+      const seriesList = state.seriesList.map((item) => item.id === created.series_id
+        ? { ...item, page_count: pages.length } : item);
+      return { seriesList, activeSeries: { project: { ...current.project, page_count: pages.length }, pages } };
+    });
+    if (get().activeSeries?.project.id !== created.series_id && get().seriesList.length) {
+      await get().loadSeriesList();
+    }
   },
 
   deletePage: async (pageId) => {
     const active = get().activeSeries;
-    if (!active) return;
+    if (!active?.pages.some((page) => page.id === pageId)) return;
     const { pushToast } = useSettingsStore.getState();
     try {
       const deletedCount = await api.deleteSeriesPage(pageId);
-      const remaining = active.pages.filter((p) => p.id !== pageId).map((p) => p.id);
-      const reordered = await api.reorderSeriesPages(active.project.id, remaining);
-      set((s) => ({
-        activeSeries: s.activeSeries ? { ...s.activeSeries, pages: reordered } : null,
-      }));
+      if (get().activeSeries?.project.id === active.project.id) await refreshPages(active.project.id);
+      await get().loadSeriesList();
       await useGalleryStore.getState().loadGallery();
       pushToast(
         "info",
@@ -381,7 +399,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       copy.map((p) => p.id),
     );
     set((s) => ({
-      activeSeries: s.activeSeries ? { ...s.activeSeries, pages: reordered } : null,
+      activeSeries: s.activeSeries?.project.id === active.project.id ? { ...s.activeSeries, pages: reordered } : s.activeSeries,
     }));
   },
 
@@ -438,7 +456,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     if (!active || !target) return;
 
     if (item.kind === "style_block" || item.kind === "color_block" || item.kind === "layout_block") {
-      const blocks = parseJsonSafe<RecipeBlocks>(active.project.recipe_blocks_json, EMPTY_RECIPE);
+      const blocks = { ...parseJsonSafe<RecipeBlocks>(active.project.recipe_blocks_json, EMPTY_RECIPE) };
       if (item.kind === "style_block") {
         blocks.style_id = item.id;
         blocks.style_label = item.title;
@@ -539,7 +557,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
     await useGalleryStore.getState().deleteAsset(assetId);
     const activeId = get().activeSeries?.project.id;
     if (activeId) {
-      await get().selectSeries(activeId);
+      await refreshPages(activeId);
     }
   },
 
@@ -587,7 +605,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       };
     });
     if (ev.status === "succeeded" && get().activeSeries?.project.id === ev.series_id) {
-      void get().selectSeries(ev.series_id);
+      void refreshPages(ev.series_id);
     }
   },
 
@@ -596,7 +614,7 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
       set({ activeBatchJobId: null });
       const activeId = get().activeSeries?.project.id;
       if (activeId) {
-        void get().selectSeries(activeId);
+        void refreshPages(activeId);
         void get().loadSeriesList();
       }
     }

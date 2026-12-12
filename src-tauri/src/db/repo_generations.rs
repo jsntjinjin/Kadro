@@ -100,19 +100,7 @@ pub fn insert_asset(db: &Database, asset: &AssetRecord) -> AppResult<()> {
     })
 }
 
-pub fn list_gallery(db: &Database, query: &GalleryQuery) -> AppResult<Vec<GalleryItem>> {
-    let limit = query.limit.unwrap_or(500) as i64;
-    let offset = query.offset.unwrap_or(0) as i64;
-    let search_pattern = query
-        .search
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("%{s}%"));
-
-    db.with_conn(|conn| {
-        let mut sql = String::from(
-            "SELECT
+const GALLERY_SELECT: &str = "SELECT
                 a.id, a.generation_id, a.asset_type, a.file_path, a.thumb_path,
                 a.width, a.height, a.mime_type, a.file_size, a.is_favorite,
                 a.tags_json, a.poster_doc_json, a.created_at, a.series_page_id,
@@ -131,64 +119,46 @@ pub fn list_gallery(db: &Database, query: &GalleryQuery) -> AppResult<Vec<Galler
              INNER JOIN generations g ON a.generation_id = g.id
              LEFT JOIN series_pages sp ON sp.id = COALESCE(a.series_page_id, g.series_page_id)
              LEFT JOIN series_projects sproj ON sproj.id = sp.series_id
-             LEFT JOIN series_projects sproj_g ON sproj_g.id = g.series_id
-             WHERE 1 = 1",
-        );
+             LEFT JOIN series_projects sproj_g ON sproj_g.id = g.series_id";
 
-        let mut bind_values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+fn search_pattern(search: Option<&str>) -> Option<String> {
+    search.map(str::trim).filter(|text| !text.is_empty()).map(|text| {
+        let escaped = text.replace('!', "!!").replace('%', "!%").replace('_', "!_");
+        format!("%{escaped}%")
+    })
+}
+
+pub fn list_gallery(db: &Database, query: &GalleryQuery) -> AppResult<Vec<GalleryItem>> {
+    db.with_conn(|conn| {
+        let mut sql = format!("{GALLERY_SELECT} WHERE 1 = 1");
         if query.favorites_only {
             sql.push_str(" AND a.is_favorite = 1");
         }
-        if let Some(ref pat) = search_pattern {
+        let pattern = search_pattern(query.search.as_deref());
+        if pattern.is_some() {
             sql.push_str(
-                " AND (g.raw_prompt LIKE ?1 OR g.refined_prompt LIKE ?1 OR g.image_model_id LIKE ?1 OR sproj.title LIKE ?1 OR sproj_g.title LIKE ?1 OR g.series_title LIKE ?1 OR sp.title LIKE ?1 OR g.series_page_title LIKE ?1)",
+                " AND (g.raw_prompt LIKE ?3 ESCAPE '!' OR g.refined_prompt LIKE ?3 ESCAPE '!'
+                    OR g.image_model_id LIKE ?3 ESCAPE '!' OR sproj.title LIKE ?3 ESCAPE '!'
+                    OR sproj_g.title LIKE ?3 ESCAPE '!' OR g.series_title LIKE ?3 ESCAPE '!'
+                    OR sp.title LIKE ?3 ESCAPE '!' OR g.series_page_title LIKE ?3 ESCAPE '!')",
             );
-            bind_values.push(Box::new(pat.clone()));
-            sql.push_str(" ORDER BY a.created_at DESC LIMIT ?2 OFFSET ?3");
-            bind_values.push(Box::new(limit));
-            bind_values.push(Box::new(offset));
-        } else {
-            sql.push_str(" ORDER BY a.created_at DESC LIMIT ?1 OFFSET ?2");
-            bind_values.push(Box::new(limit));
-            bind_values.push(Box::new(offset));
         }
-
-        let mut stmt = conn.prepare(&sql)?;
-        let params_refs: Vec<&dyn rusqlite::ToSql> =
-            bind_values.iter().map(|b| b.as_ref()).collect();
-        let rows = stmt.query_map(params_refs.as_slice(), map_gallery_row)?;
-        let mut list = Vec::new();
-        for row in rows {
-            list.push(row?);
-        }
-        Ok(list)
+        sql.push_str(" ORDER BY a.created_at DESC, a.id DESC LIMIT ?1 OFFSET ?2");
+        let mut stmt = conn.prepare_cached(&sql)?;
+        let limit = query.limit.unwrap_or(500);
+        let offset = query.offset.unwrap_or(0);
+        let rows = match pattern {
+            Some(text) => stmt.query_map(params![limit, offset, text], map_gallery_row)?,
+            None => stmt.query_map(params![limit, offset], map_gallery_row)?,
+        };
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     })
 }
 
 pub fn get_gallery_item_by_asset(db: &Database, asset_id: &str) -> AppResult<GalleryItem> {
     db.with_conn(|conn| {
         conn.query_row(
-            "SELECT
-                a.id, a.generation_id, a.asset_type, a.file_path, a.thumb_path,
-                a.width, a.height, a.mime_type, a.file_size, a.is_favorite,
-                a.tags_json, a.poster_doc_json, a.created_at, a.series_page_id,
-                g.id, g.status, g.raw_prompt, g.refined_prompt, g.negative_prompt,
-                g.recipe_blocks_json, g.identity_guard_enabled, g.prompt_turns_json,
-                g.template_id, g.prompt_model_ref, g.image_provider_id, g.image_model_id,
-                g.image_protocol, g.params_json, g.reference_images_json,
-                g.error_message, g.duration_ms, g.created_at,
-                g.series_id, g.series_title, g.series_page_index, g.series_page_title, g.series_page_id,
-                COALESCE(g.series_id, sp.series_id),
-                COALESCE(sproj_g.title, sproj.title, g.series_title),
-                COALESCE(sp.page_index, g.series_page_index),
-                COALESCE(sp.title, g.series_page_title),
-                g.source_generation_id
-             FROM assets a
-             INNER JOIN generations g ON a.generation_id = g.id
-             LEFT JOIN series_pages sp ON sp.id = COALESCE(a.series_page_id, g.series_page_id)
-             LEFT JOIN series_projects sproj ON sproj.id = sp.series_id
-             LEFT JOIN series_projects sproj_g ON sproj_g.id = g.series_id
-             WHERE a.id = ?1",
+            &format!("{GALLERY_SELECT} WHERE a.id = ?1"),
             params![asset_id],
             map_gallery_row,
         )
@@ -266,11 +236,7 @@ pub fn list_ungenerated_generations(
     search: Option<&str>,
     limit: u32,
 ) -> AppResult<Vec<GenerationRecord>> {
-    let limit_i64 = limit as i64;
-    let search_pattern = search
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("%{s}%"));
+    let pattern = search_pattern(search);
 
     db.with_conn(|conn| {
         let mut sql = String::from(
@@ -289,23 +255,11 @@ pub fn list_ungenerated_generations(
                AND NOT EXISTS (SELECT 1 FROM assets a WHERE a.generation_id = g.id)",
         );
 
-        let mut bind_values: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
-        if let Some(ref pat) = search_pattern {
-            sql.push_str(
-                " AND (g.raw_prompt LIKE ?1 OR g.refined_prompt LIKE ?1 OR g.image_model_id LIKE ?1)",
-            );
-            bind_values.push(Box::new(pat.clone()));
-            sql.push_str(" ORDER BY g.created_at DESC LIMIT ?2");
-            bind_values.push(Box::new(limit_i64));
-        } else {
-            sql.push_str(" ORDER BY g.created_at DESC LIMIT ?1");
-            bind_values.push(Box::new(limit_i64));
-        }
-
-        let mut stmt = conn.prepare(&sql)?;
-        let params_refs: Vec<&dyn rusqlite::ToSql> =
-            bind_values.iter().map(|b| b.as_ref()).collect();
-        let rows = stmt.query_map(params_refs.as_slice(), |row| {
+        sql.push_str(" AND (?1 IS NULL OR g.raw_prompt LIKE ?1 ESCAPE '!'
+            OR g.refined_prompt LIKE ?1 ESCAPE '!' OR g.image_model_id LIKE ?1 ESCAPE '!')
+            ORDER BY g.created_at DESC, g.id DESC LIMIT ?2");
+        let mut stmt = conn.prepare_cached(&sql)?;
+        let rows = stmt.query_map(params![pattern, limit], |row| {
             Ok(GenerationRecord {
                 id: row.get(0)?,
                 status: row.get(1)?,
@@ -368,19 +322,23 @@ pub fn reset_generation_for_rerun(
     })
 }
 
+fn remove_generation(tx: &rusqlite::Transaction<'_>, generation_id: &str) -> AppResult<()> {
+    tx.execute(
+        "UPDATE generations AS child SET source_generation_id = parent.source_generation_id
+         FROM generations AS parent WHERE child.source_generation_id = parent.id
+           AND parent.id = ?1 AND trim(parent.source_generation_id) != ''
+           AND parent.source_generation_id NOT IN (parent.id, child.id)",
+        params![generation_id],
+    )?;
+    if tx.execute("DELETE FROM generations WHERE id = ?1", params![generation_id])? == 0 {
+        return Err(AppError::NotFound(format!("生成配方不存在: {generation_id}")));
+    }
+    Ok(())
+}
+
 pub fn delete_generation(db: &Database, generation_id: &str) -> AppResult<Vec<(String, String)>> {
     db.with_conn_mut(|conn| {
         let tx = conn.transaction()?;
-        let parent_source_id: Option<String> = tx
-            .query_row(
-                "SELECT source_generation_id FROM generations WHERE id = ?1",
-                params![generation_id],
-                |r| r.get(0),
-            )
-            .optional()?
-            .flatten()
-            .filter(|s: &String| !s.trim().is_empty() && s != generation_id);
-
         let mut files = Vec::new();
         {
             let mut stmt =
@@ -392,16 +350,7 @@ pub fn delete_generation(db: &Database, generation_id: &str) -> AppResult<Vec<(S
                 files.push(r?);
             }
         }
-        if let Some(ref ancestor_id) = parent_source_id {
-            tx.execute(
-                "UPDATE generations SET source_generation_id = ?1 WHERE source_generation_id = ?2",
-                params![ancestor_id, generation_id],
-            )?;
-        }
-        let changed = tx.execute("DELETE FROM generations WHERE id = ?1", params![generation_id])?;
-        if changed == 0 {
-            return Err(AppError::NotFound(format!("生成配方不存在: {generation_id}")));
-        }
+        remove_generation(&tx, generation_id)?;
         tx.commit()?;
         Ok(files)
     })
@@ -459,7 +408,7 @@ pub fn delete_asset(db: &Database, asset_id: &str) -> AppResult<(String, String)
                     "SELECT id, generation_id, file_path, thumb_path
                      FROM assets
                      WHERE series_page_id = ?1
-                     ORDER BY created_at DESC
+                     ORDER BY created_at DESC, id DESC
                      LIMIT 1",
                     params![pid],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
@@ -497,10 +446,7 @@ pub fn delete_asset(db: &Database, asset_id: &str) -> AppResult<(String, String)
                 |r| r.get(0),
             )?;
             if remaining == 0 {
-                tx.execute(
-                    "DELETE FROM generations WHERE id = ?1",
-                    params![generation_id],
-                )?;
+                remove_generation(&tx, &generation_id)?;
             }
         }
 

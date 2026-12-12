@@ -412,6 +412,7 @@ pub async fn run_series_batch(
     repo_series::update_series_status(&db, &project.id, "running")?;
 
     let sem = Arc::new(Semaphore::new(project.concurrency.clamp(1, 4) as usize));
+    let target_ids: Vec<_> = target_pages.iter().map(|page| page.id.clone()).collect();
     let mut handles = Vec::with_capacity(target_pages.len());
 
     for page in target_pages {
@@ -593,14 +594,16 @@ pub async fn run_series_batch(
         handles.push(handle);
     }
 
-    for h in handles {
-        let _ = h.await;
+    let mut worker_failed = false;
+    for handle in handles {
+        worker_failed |= handle.await.is_err();
     }
 
     let refreshed = repo_series::get_series_with_pages(&db, &project.id)?;
     let all_done = !refreshed.pages.is_empty()
         && refreshed.pages.iter().all(|p| p.status == "succeeded");
-    let final_status = if cancel.is_cancelled() {
+    let cancelled = cancel.is_cancelled();
+    let final_status = if cancelled {
         "cancelled"
     } else if all_done {
         "completed"
@@ -609,6 +612,14 @@ pub async fn run_series_batch(
     };
     repo_series::update_series_status(&db, &project.id, final_status)?;
 
+    if cancelled {
+        return Err(AppError::Cancelled);
+    }
+    if worker_failed || target_ids.iter().any(|id| !refreshed.pages.iter().any(|page| {
+        page.id == *id && page.status == "succeeded" && page.asset_id.is_some()
+    })) {
+        return Err(AppError::Validation("部分页面生成失败，请查看分镜详情".into()));
+    }
     Ok(())
 }
 
@@ -665,6 +676,7 @@ pub fn export_series_folder(
         let safe_title: String = page
             .title
             .chars()
+            .take(60)
             .map(|c| {
                 if c.is_alphanumeric() || ('\u{4e00}'..='\u{9fff}').contains(&c) || c == '-' || c == '_' {
                     c
@@ -673,8 +685,25 @@ pub fn export_series_folder(
                 }
             })
             .collect();
-        let filename = format!("{:02}-{}.{}", idx + 1, safe_title.trim_matches('_'), ext);
-        std::fs::copy(src, out_dir.join(filename))?;
+        let stem = format!("{:02}-{}", idx + 1, safe_title.trim_matches('_'));
+        let mut source = std::fs::File::open(&src)?;
+        let mut path = out_dir.join(format!("{stem}.{ext}"));
+        let mut version = 1;
+        let mut output = loop {
+            match std::fs::File::create_new(&path) {
+                Ok(file) => break file,
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                    version += 1;
+                    path = out_dir.join(format!("{stem} ({version}).{ext}"));
+                }
+                Err(err) => return Err(err.into()),
+            }
+        };
+        if let Err(err) = std::io::copy(&mut source, &mut output) {
+            drop(output);
+            let _ = std::fs::remove_file(path);
+            return Err(err.into());
+        }
         count += 1;
     }
 

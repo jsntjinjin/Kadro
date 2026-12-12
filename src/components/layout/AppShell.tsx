@@ -39,7 +39,8 @@ const NAV_ITEMS: Array<{
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { activeTab, setActiveTab, settings, updateSettings, toasts, dismissToast } =
     useSettingsStore();
-  const { activeJobs, cancelJob } = useStudioStore();
+  const activeJobs = useStudioStore((state) => state.activeJobs);
+  const { cancelJob } = useStudioStore.getState();
   const { locale, t } = useI18n();
   const [jobsPinned, setJobsPinned] = useState(false);
   const [jobsHovered, setJobsHovered] = useState(false);

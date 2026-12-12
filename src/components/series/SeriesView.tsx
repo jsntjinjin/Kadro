@@ -61,7 +61,7 @@ import {
   SelectValue,
   Switch,
 } from "@/components/ui/Primitives";
-import { SeriesPackPickerDialog } from "./SeriesPackPickerDialog";
+import { PackPicker } from "@/components/packs/PackPicker";
 import { SeriesPageCard } from "./SeriesPageCard";
 
 function globalRefUrl(slot: ReferenceImageSlot): string {
@@ -147,15 +147,10 @@ export function SeriesView() {
     void loadSeriesList();
   }, []);
 
-  useEffect(() => {
-    if (activeSeries) {
-      setTopicDraft(activeSeries.project.topic);
-      setTitleDraft(activeSeries.project.title);
-      setBibleDraft(activeSeries.project.style_bible);
-    }
-  }, [activeSeries?.project.id, activeSeries?.project.topic, activeSeries?.project.title, activeSeries?.project.style_bible]);
-
   const project = activeSeries?.project;
+  useEffect(() => setTopicDraft(project?.topic ?? ""), [project?.id, project?.topic]);
+  useEffect(() => setTitleDraft(project?.title ?? ""), [project?.id, project?.title]);
+  useEffect(() => setBibleDraft(project?.style_bible ?? ""), [project?.id, project?.style_bible]);
   const pages = activeSeries?.pages ?? [];
   const succeededCount = pages.filter((p) => p.status === "succeeded").length;
 
@@ -278,7 +273,7 @@ export function SeriesView() {
                   <div className="min-w-0">
                     <div className="truncate text-[var(--text-primary)]">{item.title}</div>
                     <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
-                      <span>{t("series.sidebar.pageCount", { count: item.target_count })}</span>
+                      <span>{t("series.sidebar.pageCount", { count: active ? pages.length : item.page_count })}</span>
                       <span>· {formatProjectStatus(item.status)}</span>
                     </div>
                   </div>
@@ -892,7 +887,7 @@ export function SeriesView() {
         </div>
       )}
 
-      <SeriesPackPickerDialog />
+      <PackPicker series />
 
       <DeleteAssetDialog
         preview={pendingHistoryDelete}

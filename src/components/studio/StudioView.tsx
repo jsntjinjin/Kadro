@@ -9,8 +9,8 @@ import { useStudioStore } from "@/stores/studioStore";
 import type { GalleryItem, ReferenceImageSlot } from "@/types";
 import { DeleteAssetDialog } from "@/components/gallery/DeleteAssetDialog";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
-import { Badge } from "@/components/ui/Primitives";
-import { PackQuickDrawer } from "./PackQuickDrawer";
+import { Badge, TooltipProvider } from "@/components/ui/Primitives";
+import { PackPicker } from "@/components/packs/PackPicker";
 import { ParamPanel } from "./ParamPanel";
 import { PolishDrawer } from "./PolishDrawer";
 import { PromptWorkbench } from "./PromptWorkbench";
@@ -30,7 +30,7 @@ export function StudioView() {
     setSelectedStackSeriesId,
   } = useGalleryStore();
   const { initialized, models, settings, setActiveTab, pushToast } = useSettingsStore();
-  const { syncDefaultModels, remixFromGeneration, addReferenceSlot } = useStudioStore();
+  const { syncDefaultModels, remixFromGeneration, addReferenceSlot } = useStudioStore.getState();
   const [previewAssetId, setPreviewAssetId] = useState<string | null>(null);
   const [pendingDeleteItem, setPendingDeleteItem] = useState<GalleryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -93,6 +93,7 @@ export function StudioView() {
   };
 
   return (
+    <TooltipProvider delayDuration={250}>
     <div className="flex h-full overflow-hidden">
       {/* Main Left Column */}
       <div className="min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
@@ -167,7 +168,8 @@ export function StudioView() {
                         type="button"
                         onClick={() => void toggleFavorite(item.asset.id)}
                         className="rounded-full bg-black/50 p-1 text-white backdrop-blur-xs transition-colors hover:bg-black/75 cursor-pointer"
-                        title={t("studio.recent.favorite")}
+                        aria-pressed={item.asset.is_favorite}
+                        title={item.asset.is_favorite ? t("studio.preview.favorited") : t("studio.preview.favorite")}
                       >
                         <Heart
                           className={`h-3.5 w-3.5 ${
@@ -198,7 +200,7 @@ export function StudioView() {
       </aside>
 
       <PolishDrawer />
-      <PackQuickDrawer />
+      <PackPicker />
       <StudioAssetPreviewDialog
         items={recentItems}
         activeAssetId={previewAssetId}
@@ -216,5 +218,6 @@ export function StudioView() {
         onConfirm={handleConfirmDelete}
       />
     </div>
+    </TooltipProvider>
   );
 }

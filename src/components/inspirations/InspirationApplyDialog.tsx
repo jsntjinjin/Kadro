@@ -87,10 +87,7 @@ export function InspirationApplyDialog({
 
   useEffect(() => {
     if (!item) return;
-    const init: Record<string, string> = {};
-    for (const v of parseVariablesJson(item.variables_json)) {
-      init[v.key] = v.default_value;
-    }
+    const init = Object.fromEntries(variables.map((variable) => [variable.key, variable.default_value]));
     const refs = parseInspirationRefsJson(item.reference_images_json, t("common.referenceImage"));
     const samples = parseInspirationSamplesJson(
       item.sample_images_json,
@@ -131,8 +128,7 @@ export function InspirationApplyDialog({
       }
     }
     if (reuseExampleAsRef && reusableSamples.length > 0) {
-      const chosen = reusableSamples.filter((s) => selectedSamplePaths.includes(s.image_path));
-      const toAdd = chosen.length > 0 ? chosen : [reusableSamples[0]];
+      const toAdd = reusableSamples.filter((s) => selectedSamplePaths.includes(s.image_path));
       toAdd.forEach((sample, idx) => {
         selectedRefs.push({
           imagePath: sample.image_path,
@@ -261,9 +257,7 @@ export function InspirationApplyDialog({
                     size="sm"
                     variant="ghost"
                     onClick={() => {
-                      const cleared: Record<string, string> = {};
-                      for (const v of variables) cleared[v.key] = "";
-                      setValues(cleared);
+                      setValues(Object.fromEntries(variables.map((variable) => [variable.key, ""])));
                     }}
                   >
                     <Eraser className="h-3 w-3" />
@@ -444,15 +438,16 @@ export function InspirationApplyDialog({
                           <button
                             key={sample.id}
                             type="button"
-                            onClick={() =>
-                              setSelectedSamplePaths((prev) =>
-                                prev.includes(sample.image_path)
-                                  ? prev.length > 1
-                                    ? prev.filter((p) => p !== sample.image_path)
-                                    : prev
-                                  : [...prev, sample.image_path],
-                              )
-                            }
+                            aria-pressed={checked}
+                            onClick={() => {
+                              if (checked && selectedSamplePaths.length === 1) {
+                                setReuseExampleAsRef(false);
+                                return;
+                              }
+                              setSelectedSamplePaths(checked
+                                ? selectedSamplePaths.filter((path) => path !== sample.image_path)
+                                : [...selectedSamplePaths, sample.image_path]);
+                            }}
                             className={`relative h-12 w-12 overflow-hidden rounded-md border transition-all cursor-pointer ${
                               checked
                                 ? "border-[var(--cta-bg)] ring-1 ring-[var(--cta-bg)]"

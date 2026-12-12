@@ -342,6 +342,7 @@ export type SeriesPageRole = "cover" | "step" | "compare" | "detail" | "summary"
 
 export interface SeriesProject {
   id: string;
+  page_count: number;
   title: string;
   topic: string;
   series_type: SeriesType | string;

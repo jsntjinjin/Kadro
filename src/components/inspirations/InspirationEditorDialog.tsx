@@ -101,6 +101,7 @@ export function InspirationEditorDialog({
   const [uploadingRef, setUploadingRef] = useState(false);
   const [reversingImage, setReversingImage] = useState(false);
   const [extractingTpl, setExtractingTpl] = useState(false);
+  const aiBusy = reversingImage || extractingTpl;
   const [exampleDragOver, setExampleDragOver] = useState(false);
   const [refDragOver, setRefDragOver] = useState(false);
   const [pasteZone, setPasteZone] = useState<"example" | "refs">("example");
@@ -455,15 +456,15 @@ export function InspirationEditorDialog({
     try {
       const draft = await api.extractInspirationTemplate(preferredPromptModelId, srcPrompt);
       setTemplatePrompt(draft.template_prompt);
-      setVariables(extractTemplateVariables(draft.template_prompt, draft.variables));
-      if (!title.trim() && draft.title) setTitle(draft.title);
-      if ((!category.trim() || canonicalizeInspirationCategory(category) === "通用") && draft.category) {
-        setCategory(localizeInspirationCategory(draft.category, locale));
+      const extracted = extractTemplateVariables(draft.template_prompt, draft.variables);
+      setVariables(extracted);
+      if (draft.title) setTitle((current) => current.trim() ? current : draft.title);
+      if (draft.category) {
+        setCategory((current) => !current.trim() || canonicalizeInspirationCategory(current) === "通用"
+          ? localizeInspirationCategory(draft.category, locale) : current);
       }
-      if (!tagsText.trim() && draft.tags.length > 0) {
-        setTagsText(draft.tags.join(", "));
-      }
-      pushToast("success", t("inspirations.editor.extractSuccess", { count: draft.variables.length }));
+      if (draft.tags.length) setTagsText((current) => current.trim() ? current : draft.tags.join(", "));
+      pushToast("success", t("inspirations.editor.extractSuccess", { count: extracted.length }));
     } catch (err) {
       pushToast("error", t("inspirations.editor.extractFailed", { error: formatAppError(err, locale) }));
     } finally {
@@ -659,7 +660,7 @@ export function InspirationEditorDialog({
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={reversingImage || !preferredVisionModelId}
+                        disabled={saving || aiBusy || !preferredVisionModelId}
                         onClick={() => void handleReversePrompt()}
                         title={
                           preferredVisionModelId
@@ -952,7 +953,7 @@ export function InspirationEditorDialog({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={extractingTpl || (!originalPrompt.trim() && !templatePrompt.trim())}
+                  disabled={saving || aiBusy || (!originalPrompt.trim() && !templatePrompt.trim())}
                   onClick={() => void handleAiExtractVariables()}
                 >
                   {extractingTpl ? (
@@ -966,6 +967,7 @@ export function InspirationEditorDialog({
               <textarea
                 rows={6}
                 value={originalPrompt}
+                readOnly={aiBusy}
                 onChange={(e) => setOriginalPrompt(e.target.value)}
                 placeholder={t("inspirations.editor.originalPromptPlaceholder")}
                 className="min-h-[132px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
@@ -990,6 +992,7 @@ export function InspirationEditorDialog({
               <textarea
                 rows={7}
                 value={templatePrompt}
+                readOnly={extractingTpl}
                 onChange={(e) => handleTemplatePromptChange(e.target.value)}
                 placeholder={t("inspirations.editor.templatePromptPlaceholder")}
                 className="min-h-[156px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
@@ -1066,7 +1069,7 @@ export function InspirationEditorDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={saving || uploadingExample || uploadingRef}
+            disabled={saving || aiBusy || uploadingExample || uploadingRef}
             onClick={() => void handleSave()}
           >
             {saving ? t("inspirations.editor.saving") : t("inspirations.editor.saveBtn")}

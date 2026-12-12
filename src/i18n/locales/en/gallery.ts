@@ -21,7 +21,7 @@ export const enGallery: Record<keyof typeof zhGallery, string> = {
   "gallery.refs.scopeGlobal": "Global",
   "gallery.refs.scopePage": "Page",
 
-  "gallery.toolbar.searchPlaceholder": "Search ideas, prompts, models, or series...",
+  "gallery.toolbar.searchPlaceholder": "Search gallery…",
   "gallery.toolbar.filterAll": "All",
   "gallery.toolbar.filterSingle": "Singles",
   "gallery.toolbar.filterSeries": "Series",

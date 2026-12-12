@@ -70,21 +70,18 @@ export function ReferenceSlots() {
   };
 
   return (
-    <div className="atelier-panel rounded-2xl p-4">
+    <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-              <ImagePlus className="h-3.5 w-3.5" />
-            </span>
-            <span className="text-xs font-semibold tracking-tight text-[var(--text-primary)]">
-              {t("studio.refs.title", { count: referenceImages.length })}
-            </span>
+            <ImagePlus className="size-4 text-[var(--accent)]" />
+            <h2 className="text-sm font-semibold">{t("studio.refs.title")}</h2>
             {referenceImages.length > 0 && <Badge variant="accent">{referenceImages.length}</Badge>}
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-2.5 py-1">
+          <div className="flex items-center gap-1.5 border-l border-[var(--border-strong)] pl-3">
             <Switch
+              aria-label={t("studio.refs.identityGuard")}
               checked={identityGuardEnabled}
               onCheckedChange={setIdentityGuardEnabled}
             />
@@ -103,24 +100,29 @@ export function ReferenceSlots() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setPackDrawerOpen(true)}>
+          <Button size="sm" variant="ghost" onClick={() => setPackDrawerOpen(true)}>
             <FolderPlus className="h-3.5 w-3.5" />
             {t("studio.refs.pickFromPack")}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => void handlePickFiles()}>
+          {referenceImages.length > 0 && <Button size="sm" variant="secondary" onClick={() => void handlePickFiles()}>
             <Upload className="h-3.5 w-3.5" />
             {t("studio.refs.uploadLocal")}
-          </Button>
+          </Button>}
         </div>
       </div>
 
       {referenceImages.length === 0 ? (
-        <div className="atelier-grid-bg flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-subtle)] py-6 text-center text-xs text-[var(--text-muted)]">
-          <ImagePlus className="h-4 w-4 opacity-50" />
-          <span>{t("studio.refs.empty")}</span>
-        </div>
+        <button
+          type="button"
+          onClick={() => void handlePickFiles()}
+          className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] py-5 text-xs transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
+        >
+          <Upload className="size-4 text-[var(--accent)]" />
+          {t("studio.refs.uploadLocal")}
+          <span className="text-[11px] text-[var(--text-muted)]">{t("studio.refs.empty")}</span>
+        </button>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2.5">
           {referenceImages.map((slot, idx) => (
             <div
               key={slot.id}
@@ -187,6 +189,6 @@ export function ReferenceSlots() {
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

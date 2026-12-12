@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { Trash2, X, type LucideIcon } from "lucide-react";
+import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export const Dialog = DialogPrimitive.Root;
@@ -10,29 +11,46 @@ export const DialogClose = DialogPrimitive.Close;
 export function DialogContent({
   className,
   children,
+  side,
   ...props
-}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  side?: "right" | "left";
+}) {
+  const { t } = useI18n();
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-[3px]" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] shadow-[var(--shadow-elevated)] focus:outline-none max-h-[86vh] overflow-y-auto animate-[dialog-in_160ms_cubic-bezier(0.16,1,0.3,1)]",
+          "dialog-surface fixed z-50 flex flex-col overflow-hidden border-[var(--border-strong)] text-[var(--text-primary)] shadow-[var(--shadow-elevated)] focus:outline-none",
+          !side && "left-1/2 top-1/2 max-h-[90vh] w-[92vw] max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-lg border motion-safe:animate-[dialog-in_160ms_cubic-bezier(0.16,1,0.3,1)]",
+          side && "inset-y-0 w-[480px] max-w-[94vw]",
+          side === "right" && "right-0 border-l motion-safe:animate-[sheet-in-right_200ms_cubic-bezier(0.16,1,0.3,1)]",
+          side === "left" && "left-0 border-r motion-safe:animate-[sheet-in-left_200ms_cubic-bezier(0.16,1,0.3,1)]",
           className,
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-3.5 top-3.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer">
-          <X className="h-4 w-4" />
+        <DialogPrimitive.Close
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          className="absolute right-4 top-4 z-20 flex size-8 cursor-pointer items-center justify-center rounded-lg bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+        >
+          <X className="size-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
 
-export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mb-4 flex flex-col gap-1 pr-6", className)} {...props} />;
+export function DialogHeader({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <div className="dialog-heading">
+      <Icon className={cn("mt-0.5 size-5 shrink-0", Icon === Trash2 ? "text-[var(--status-danger)]" : "text-[var(--accent)]")} />
+      <div className="min-w-0 flex-1 space-y-1">{children}</div>
+    </div>
+  );
 }
 
 export function DialogTitle({
@@ -41,7 +59,7 @@ export function DialogTitle({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-sm font-semibold tracking-tight text-[var(--text-primary)]", className)}
+      className={cn("text-base font-semibold leading-6 text-[var(--text-primary)]", className)}
       {...props}
     />
   );
@@ -53,38 +71,12 @@ export function DialogDescription({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("text-xs text-[var(--text-secondary)]", className)}
+      className={cn("text-xs leading-relaxed text-[var(--text-secondary)]", className)}
       {...props}
     />
   );
 }
 
-export function SheetContent({
-  className,
-  children,
-  side = "right",
-  ...props
-}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
-  side?: "right" | "left";
-}) {
-  return (
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]" />
-      <DialogPrimitive.Content
-        className={cn(
-          "fixed top-0 bottom-0 z-50 flex w-[460px] max-w-[94vw] flex-col border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-elevated)] focus:outline-none",
-          side === "right"
-            ? "right-0 border-l animate-[sheet-in-right_200ms_cubic-bezier(0.16,1,0.3,1)]"
-            : "left-0 border-r animate-[sheet-in-left_200ms_cubic-bezier(0.16,1,0.3,1)]",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close className="absolute right-3.5 top-3.5 flex h-7 w-7 items-center justify-center rounded-full border border-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer">
-          <X className="h-4 w-4" />
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </DialogPrimitive.Portal>
-  );
+export function SheetContent({ side = "right", ...props }: React.ComponentProps<typeof DialogContent>) {
+  return <DialogContent side={side} {...props} />;
 }

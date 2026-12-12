@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { BookOpen, Eye, FolderPlus, Plus, RefreshCw, Search, Shield, Trash2 } from "lucide-react";
+import { BookOpen, Eye, FolderOpen, FolderPlus, Plus, RefreshCw, Shield, Trash2 } from "lucide-react";
 import { useI18n, type TranslationKey } from "@/i18n";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
 import {
   Badge,
+  SearchField,
   Select,
   SelectContent,
   SelectItem,
@@ -105,15 +106,11 @@ export function PacksView() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Left Mounted Packs List */}
-      <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/80">
-        <div className="atelier-header flex items-center justify-between p-4">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">{t("packs.sidebar.title")}</h2>
-            <p className="text-[11px] text-[var(--text-muted)]">{t("packs.sidebar.subtitle")}</p>
-          </div>
+      <aside className="workspace-sidebar">
+        <div className="workspace-heading">
+          <h1>{t("nav.packs")}</h1>
           <Button
-            size="sm"
-            variant="primary"
+            variant="accent"
             disabled={scanning}
             onClick={() => void handleMountFolder()}
           >
@@ -122,12 +119,13 @@ export function PacksView() {
           </Button>
         </div>
 
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <Shield className="h-3.5 w-3.5 text-[var(--accent)]" />
             {t("packs.sidebar.sfwFilter")}
           </span>
           <Switch
+            aria-label={t("packs.sidebar.sfwFilter")}
             checked={settings.sfw_only}
             onCheckedChange={(v) => void updateSettings({ sfw_only: v })}
           />
@@ -137,12 +135,10 @@ export function PacksView() {
           <button
             type="button"
             onClick={() => setSelectedPackId(null)}
-            className={`w-full rounded-xl border px-3 py-2.5 text-left text-xs transition-all duration-150 cursor-pointer ${
-              selectedPackId === null
-                ? "border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]"
-                : "border-transparent hover:bg-[var(--bg-hover)]"
-            }`}
+            aria-pressed={selectedPackId === null}
+            className="filter-option flex w-full items-center gap-2 py-2.5 text-left"
           >
+            <FolderOpen className="size-4" />
             {t("packs.sidebar.allMounted")}
           </button>
 
@@ -150,16 +146,16 @@ export function PacksView() {
             <div
               key={pack.id}
               onClick={() => setSelectedPackId(pack.id)}
-              className={`rounded-xl border p-3 transition-all duration-150 cursor-pointer ${
+              className={`rounded-lg border p-3 transition-colors cursor-pointer ${
                 selectedPackId === pack.id
-                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)] shadow-xs"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 hover:border-[var(--border-strong)]"
+                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "border-transparent hover:bg-[var(--bg-hover)]"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-medium">{pack.name}</div>
-                  <div className="mt-1 flex items-center gap-1.5">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <Badge>
                       {PACK_TYPE_KEYS[pack.pack_type]
                         ? t(PACK_TYPE_KEYS[pack.pack_type])
@@ -214,24 +210,20 @@ export function PacksView() {
 
       {/* Right Searchable Virtualized Grid */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="atelier-header flex flex-wrap items-center gap-2.5 px-5 py-3.5">
-          <div className="relative min-w-60 flex-1">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("packs.filter.searchPlaceholder")}
-              className="atelier-input h-8 w-full rounded-full pl-8 pr-3.5 text-xs"
-            />
-          </div>
+        <div className="workspace-heading xl:px-8">
+          <SearchField
+            className="min-w-44 flex-1"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("packs.filter.searchPlaceholder")}
+          />
 
           <div className="w-36">
             <Select
               value={selectedRole ?? "__all"}
               onValueChange={(v) => setSelectedRole(v === "__all" ? null : v)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("packs.filter.rolePlaceholder")}>
                 <SelectValue placeholder={t("packs.filter.rolePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -250,7 +242,7 @@ export function PacksView() {
               value={selectedCategory ?? "__all"}
               onValueChange={(v) => setSelectedCategory(v === "__all" ? null : v)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("packs.filter.categoryPlaceholder")}>
                 <SelectValue placeholder={t("packs.filter.categoryPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -270,25 +262,19 @@ export function PacksView() {
         </div>
 
         {packs.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-              {t("packs.empty.noPacksDesc")}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button variant="primary" onClick={() => void handleMountFolder()}>
-                <FolderPlus className="h-4 w-4" />
-                {t("packs.empty.chooseFolder")}
-              </Button>
-              <Button variant="secondary" onClick={() => setSpecOpen(true)}>
-                <BookOpen className="h-4 w-4" />
-                {t("packs.empty.viewSpec")}
-              </Button>
-            </div>
+          <div className="workspace-empty mx-5 mb-5 flex-1 xl:mx-8">
+            <FolderOpen />
+            <p>{t("packs.empty.noPacksDesc")}</p>
+            <Button variant="primary" disabled={scanning} onClick={() => void handleMountFolder()}>
+              <FolderPlus className="size-4" />
+              {t("packs.empty.chooseFolder")}
+            </Button>
           </div>
         ) : (
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-5 xl:px-8">
             {items.length === 0 && !loading ? (
-              <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
+              <div className="workspace-empty h-full">
+                <FolderOpen />
                 {t("packs.empty.noMatch")}
               </div>
             ) : (
@@ -299,13 +285,13 @@ export function PacksView() {
                   minColumnWidth={200}
                   maxColumns={10}
                   minColumns={2}
-                  gap={12}
+                  gap={16}
                   strategy="row-order"
                   renderItem={(item) => {
                     const visibleTags = item.tags.slice(0, 3);
                     const hiddenTagCount = Math.max(0, item.tags.length - visibleTags.length);
                     return (
-                      <div className="atelier-panel group flex flex-col overflow-hidden rounded-2xl transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-lg">
+                      <div className="atelier-panel group flex flex-col overflow-hidden hover:border-[var(--border-strong)]">
                         <div
                           role="button"
                           tabIndex={0}
@@ -346,10 +332,10 @@ export function PacksView() {
                           </span>
                         </div>
 
-                        <div className="flex flex-col gap-1.5 p-2.5">
+                        <div className="flex flex-col gap-2 p-3">
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-xs font-medium" title={item.title}>
+                              <div className="truncate text-sm font-semibold" title={item.title}>
                                 {item.title}
                               </div>
                               <div className="truncate text-[11px] text-[var(--text-muted)]">
@@ -359,7 +345,7 @@ export function PacksView() {
                             </div>
                             <Button
                               size="sm"
-                              variant="primary"
+                              variant="accent"
                               onClick={() => {
                                 injectPackItem(item);
                                 setActiveTab("studio");
@@ -377,7 +363,7 @@ export function PacksView() {
                                   key={tag}
                                   type="button"
                                   onClick={() => setSearch(tag)}
-                                  className="max-w-full truncate rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                                  className="compact-action block max-w-full truncate px-1.5 text-[10px]"
                                   title={t("packs.card.filterByTag", { tag })}
                                 >
                                   {tag}

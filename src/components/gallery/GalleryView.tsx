@@ -12,13 +12,13 @@ import {
   GitBranch,
   Heart,
   History,
+  Images,
   Layers,
   LayoutGrid,
   Loader2,
   Maximize2,
   Play,
   RotateCcw,
-  Search,
   Trash2,
   Wand2,
 } from "lucide-react";
@@ -58,9 +58,9 @@ import type {
 } from "@/types";
 import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
 import { Button } from "@/components/ui/Button";
-import { Dialog, DialogContent } from "@/components/ui/Dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
-import { Badge } from "@/components/ui/Primitives";
+import { Badge, SearchField } from "@/components/ui/Primitives";
 import { DeleteAssetDialog, type DeleteAssetPreview } from "./DeleteAssetDialog";
 
 interface ScopedReferenceSlot {
@@ -655,20 +655,21 @@ export function GalleryView() {
     <div className="flex h-full overflow-hidden">
       {/* Main Grid */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="atelier-header flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5">
-          <div className="relative min-w-52 max-w-sm flex-1">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <input
-              type="text"
+        <header className="workspace-heading xl:px-8">
+          <div className="flex items-center gap-3">
+            <h1>{t("nav.gallery")}</h1>
+            <span className="text-xs tabular-nums text-[var(--text-muted)]">
+              {t("gallery.toolbar.counts", { entries: entries.length, images: imageCount })}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              className="w-60 xl:w-80"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("gallery.toolbar.searchPlaceholder")}
-              className="atelier-input h-8 w-full rounded-full pl-8 pr-3.5 text-xs"
             />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-xs">
+            <div className="inline-flex items-center gap-1 border-x border-[var(--border-subtle)] px-2">
               {(
                 [
                   { id: "all", label: t("gallery.toolbar.filterAll") },
@@ -679,13 +680,9 @@ export function GalleryView() {
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={filterType === tab.id}
                   onClick={() => setFilterType(tab.id)}
-                  className={cn(
-                    "rounded-lg px-3 py-1 text-[11px] font-medium transition-all duration-150 cursor-pointer",
-                    filterType === tab.id
-                      ? "bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                  )}
+                  className="filter-option"
                 >
                   {tab.label}
                 </button>
@@ -693,9 +690,9 @@ export function GalleryView() {
             </div>
 
             <Button
-              size="sm"
-              variant={stackSeries ? "primary" : "secondary"}
-              className="min-w-[106px] whitespace-nowrap"
+              variant={stackSeries ? "accent" : "secondary"}
+              aria-pressed={stackSeries}
+              className="min-w-28 px-2.5"
               onClick={() => setStackSeries(!stackSeries)}
               title={t("gallery.toolbar.stackToggleTitle")}
             >
@@ -713,23 +710,21 @@ export function GalleryView() {
             </Button>
 
             <Button
-              size="sm"
-              variant={favoritesOnly ? "primary" : "secondary"}
+              variant={favoritesOnly ? "accent" : "secondary"}
+              aria-pressed={favoritesOnly}
               onClick={() => setFavoritesOnly(!favoritesOnly)}
             >
               <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
               {t("gallery.toolbar.favoritesOnly")}
             </Button>
 
-            <span className="min-w-[116px] text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-muted)]">
-              {t("gallery.toolbar.counts", { entries: entries.length, images: imageCount })}
-            </span>
           </div>
-        </div>
+        </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-5 xl:px-8">
           {entries.length === 0 && !hasMore ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+            <div className="workspace-empty h-full">
+              {loading ? <Loader2 className="animate-spin" /> : <Images />}
               <p>{t(loading ? "common.loading" : "gallery.empty")}</p>
             </div>
           ) : (
@@ -738,7 +733,7 @@ export function GalleryView() {
               getKey={(entry) => entry.id}
               minColumnWidth={215}
               maxColumns={10}
-              gap={14}
+              gap={16}
               getItemWeight={(entry) => {
                 if (entry.kind === "single") {
                   return dimensionsToWeight(entry.item.asset.width, entry.item.asset.height, 1) + 0.35;
@@ -780,10 +775,10 @@ export function GalleryView() {
                       <div className="mx-2 h-1.5 rounded-t-lg border border-b-0 border-[var(--border-subtle)] bg-[var(--bg-elevated)] transition-transform duration-200 group-hover:-translate-y-0.5" />
                       <div
                         className={cn(
-                          "flex flex-1 flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200",
+                          "flex flex-1 flex-col overflow-hidden rounded-lg border transition-colors",
                           isSelected
                             ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
                         )}
                       >
                         <div className="relative overflow-hidden bg-[var(--bg-canvas)]">
@@ -813,7 +808,7 @@ export function GalleryView() {
                             <Layers className="h-3 w-3 text-[var(--accent)]" />
                             {badgeLabel}
                           </div>
-                          <div className="absolute right-2.5 top-2.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                          <div className="absolute right-2.5 top-2.5 flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
                             {entry.items.length > 0 && (
                               <button
                                 type="button"
@@ -821,7 +816,7 @@ export function GalleryView() {
                                   e.stopPropagation();
                                   openLightbox(entry.items, 0);
                                 }}
-                                className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-black/85 cursor-pointer"
+                                className="media-action"
                                 title={t("gallery.card.slideshowTitle")}
                               >
                                 <Maximize2 className="h-3.5 w-3.5" />
@@ -833,7 +828,7 @@ export function GalleryView() {
                                 e.stopPropagation();
                                 void handleRequestDeleteSeries(entry.seriesId);
                               }}
-                              className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-[var(--status-danger)] cursor-pointer"
+                              className="media-action hover:bg-red-700"
                               title={t("gallery.card.deleteSeriesTitle")}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -868,10 +863,10 @@ export function GalleryView() {
                         setSelectedPageId(entry.page.id);
                       }}
                       className={cn(
-                        "group flex flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer",
+                        "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
                         isSelected
                           ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
                       )}
                     >
                       <div className="atelier-grid-bg relative flex aspect-[4/3] flex-col items-center justify-center gap-2 p-3 text-center">
@@ -915,10 +910,10 @@ export function GalleryView() {
                         setSelectedGenerationId(gen.id);
                       }}
                       className={cn(
-                        "group flex flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer",
+                        "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
                         isSelected
                           ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
                       )}
                     >
                       <div className="atelier-grid-bg relative flex aspect-[4/3] flex-col items-center justify-center gap-2 p-3 text-center">
@@ -941,7 +936,7 @@ export function GalleryView() {
                               e.stopPropagation();
                               void regenerateGeneration(gen.id);
                             }}
-                            className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-white cursor-pointer"
+                            className="mt-1 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-medium text-[var(--accent)] transition-colors hover:border-[var(--accent)] cursor-pointer"
                           >
                             <Play className="h-3 w-3" />
                             {t("gallery.card.generateNow")}
@@ -974,10 +969,10 @@ export function GalleryView() {
                       setSelectedItem(item);
                     }}
                     className={cn(
-                      "group flex flex-col overflow-hidden rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 cursor-pointer",
+                      "group flex flex-col overflow-hidden rounded-lg border transition-colors cursor-pointer",
                       isSelected
                         ? "border-[var(--accent)] bg-[var(--bg-elevated)] ring-2 ring-[var(--accent-soft)]"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:shadow-lg",
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]",
                     )}
                   >
                     <div className="relative overflow-hidden bg-[var(--bg-canvas)]">
@@ -999,14 +994,14 @@ export function GalleryView() {
                           })}
                         </span>
                       )}
-                      <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             openLightbox([item], 0);
                           }}
-                          className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-black/85 cursor-pointer"
+                          className="media-action"
                           title={t("gallery.card.lightboxTitle")}
                         >
                           <Maximize2 className="h-3.5 w-3.5" />
@@ -1017,7 +1012,7 @@ export function GalleryView() {
                             e.stopPropagation();
                             setPendingDeleteItem(item);
                           }}
-                          className="rounded-full border border-white/15 bg-black/65 p-1.5 text-white backdrop-blur-md hover:bg-[var(--status-danger)] cursor-pointer"
+                          className="media-action hover:bg-red-700"
                           title={t("gallery.card.deleteImageTitle")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1031,7 +1026,7 @@ export function GalleryView() {
                         }}
                         aria-pressed={item.asset.is_favorite}
                         title={item.asset.is_favorite ? t("gallery.modal.favorited") : t("gallery.modal.favorite")}
-                        className="absolute left-2 top-2 rounded-full border border-white/15 bg-black/60 p-1.5 text-white backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer"
+                        className="media-action absolute left-2 top-2"
                       >
                         <Heart
                           className={`h-3.5 w-3.5 ${
@@ -1075,12 +1070,13 @@ export function GalleryView() {
           if (!open) closeInspector();
         }}
       >
-        <DialogContent className="flex h-[86vh] max-h-[86vh] w-[94vw] max-w-5xl flex-col overflow-hidden p-0">
+        <DialogContent className="h-[86vh] w-[94vw] max-w-5xl" aria-describedby={undefined}>
           {activeStack ? (
-            <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+            <div className="dialog-heading flex-col gap-3 [&>div]:w-full">
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold">{activeStack.seriesTitle}</div>
+                <Layers className="size-5 shrink-0 text-[var(--accent)]" />
+                <div className="min-w-0 flex-1">
+                  <DialogTitle className="truncate">{activeStack.seriesTitle}</DialogTitle>
                   <div className="text-[11px] text-[var(--text-muted)]">
                     {t("gallery.modal.stackMeta", {
                       done: activeStack.generatedCount,
@@ -1191,15 +1187,16 @@ export function GalleryView() {
               </div>
             </div>
           ) : (
-            <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 pr-12">
+            <div className="dialog-heading flex-wrap items-center justify-between py-4">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold">
+                <Images className="size-5 text-[var(--accent)]" />
+                <DialogTitle>
                   {draftPageToShow
                     ? t("gallery.modal.titleSeriesDraft")
                     : activeDraftGeneration
                       ? t("gallery.modal.titleSingleDraft")
                       : t("gallery.modal.titleDetail")}
-                </span>
+                </DialogTitle>
                 {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
                   <span className="text-xs text-[var(--text-muted)]">
                     {modalNavIndex + 1} / {modalNavSteps.length}
@@ -1241,14 +1238,14 @@ export function GalleryView() {
           {inspectedItem ? (
             <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
               {/* Left: Full Image Preview + History Versions */}
-              <div className="flex min-h-0 flex-col gap-3 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 md:border-b-0 md:border-r">
-                <div className="atelier-grid-bg relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-[var(--border-subtle)] p-3">
+              <div className="atelier-grid-bg flex min-h-0 flex-col gap-3 overflow-hidden border-b border-[var(--border-subtle)] p-5 md:border-b-0 md:border-r">
+                <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
                   {modalNavSteps.length > 1 && modalNavIndex >= 0 ? (
                     <button
                       type="button"
                       onClick={() => stepModalItem(-1)}
                       title={t("gallery.modal.prevItem")}
-                      className="absolute left-3 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
+                      className="media-action absolute left-3 z-10 p-2"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -1276,7 +1273,7 @@ export function GalleryView() {
                       type="button"
                       onClick={() => stepModalItem(1)}
                       title={t("gallery.modal.nextItem")}
-                      className="absolute right-3 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
+                      className="media-action absolute right-3 z-10 p-2"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1356,7 +1353,7 @@ export function GalleryView() {
 
               {/* Right: Scrollable Metadata + Fixed Actions */}
               <div className="flex min-h-0 flex-col overflow-hidden bg-[var(--bg-surface)]">
-                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-4 text-xs">
+                <div className="dialog-body flex-1 space-y-5 overflow-x-hidden">
                   <div className="flex flex-wrap gap-1.5">
                     {inspectedItem.series_page_title && (
                       <Badge>
@@ -1365,7 +1362,7 @@ export function GalleryView() {
                       </Badge>
                     )}
                     <Badge>{inspectedItem.generation.image_model_id}</Badge>
-                    <Badge>{inspectedItem.generation.image_protocol}</Badge>
+                    {inspectedItem.generation.image_protocol && <Badge>{inspectedItem.generation.image_protocol}</Badge>}
                     {inspectedItem.asset.width && inspectedItem.asset.height && (
                       <Badge>
                         {inspectedItem.asset.width} × {inspectedItem.asset.height}
@@ -1575,7 +1572,7 @@ export function GalleryView() {
                       type="button"
                       onClick={() => stepModalItem(-1)}
                       title={t("gallery.modal.prevEntry")}
-                      className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="media-action absolute left-2 z-10"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -1603,7 +1600,7 @@ export function GalleryView() {
                       type="button"
                       onClick={() => stepModalItem(1)}
                       title={t("gallery.modal.nextEntry")}
-                      className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="media-action absolute right-2 z-10"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1667,7 +1664,7 @@ export function GalleryView() {
                       type="button"
                       onClick={() => stepModalItem(-1)}
                       title={t("gallery.modal.prevEntry")}
-                      className="absolute left-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="media-action absolute left-2 z-10"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -1701,7 +1698,7 @@ export function GalleryView() {
                       type="button"
                       onClick={() => stepModalItem(1)}
                       title={t("gallery.modal.nextEntry")}
-                      className="absolute right-2 z-10 rounded-full border border-[var(--border-strong)] bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
+                      className="media-action absolute right-2 z-10"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1795,15 +1792,18 @@ export function GalleryView() {
           if (!open) closeLightbox();
         }}
       >
-        <DialogContent className="max-w-5xl bg-[#0b0a09] p-3.5">
+        <DialogContent className="lightbox max-w-5xl" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{t("gallery.card.lightboxTitle")}</DialogTitle>
           {currentLightboxItem && (
             <div className="relative flex flex-col items-center gap-2.5">
               <div className="relative flex w-full items-center justify-center">
                 {lightboxItems.length > 1 && (
                   <button
                     type="button"
+                    aria-label={t("common.previous")}
+                    title={t("common.previous")}
                     onClick={() => stepLightbox(-1)}
-                    className="absolute left-2.5 z-10 rounded-full border border-white/15 bg-black/70 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/90 cursor-pointer"
+                    className="media-action absolute left-2.5 z-10 p-2"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -1812,14 +1812,16 @@ export function GalleryView() {
                 <img
                   src={vaultAssetUrl(currentLightboxItem.asset.file_path)}
                   alt={currentLightboxItem.generation.raw_prompt}
-                  className="max-h-[78vh] w-full rounded-xl object-contain"
+                  className="max-h-[calc(90vh-5rem)] w-full object-contain"
                 />
 
                 {lightboxItems.length > 1 && (
                   <button
                     type="button"
+                    aria-label={t("common.next")}
+                    title={t("common.next")}
                     onClick={() => stepLightbox(1)}
-                    className="absolute right-2.5 z-10 rounded-full border border-white/15 bg-black/70 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/90 cursor-pointer"
+                    className="media-action absolute right-2.5 z-10 p-2"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -1827,7 +1829,7 @@ export function GalleryView() {
               </div>
 
               {lightboxItems.length > 1 && (
-                <div className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/85">
+                <div className="max-w-full truncate text-xs tabular-nums text-[var(--text-secondary)]">
                   {lightboxIndex + 1} / {lightboxItems.length}
                   {currentLightboxItem.series_page_title
                     ? ` · ${currentLightboxItem.series_page_title}`
@@ -1891,7 +1893,7 @@ export function GalleryView() {
           if (!open) setRefLightbox(null);
         }}
       >
-        <DialogContent className="max-w-3xl bg-[var(--bg-canvas)] p-3">
+        <DialogContent className="lightbox max-w-3xl" aria-describedby={undefined}>
           {refLightbox && (
             <div className="flex flex-col items-center gap-2">
               <img
@@ -1899,7 +1901,7 @@ export function GalleryView() {
                 alt={refLightbox.label}
                 className="max-h-[75vh] w-full object-contain"
               />
-              <div className="text-xs text-[var(--text-secondary)]">{refLightbox.label}</div>
+              <DialogTitle className="max-w-full truncate text-xs text-[var(--text-secondary)]">{refLightbox.label}</DialogTitle>
             </div>
           )}
         </DialogContent>

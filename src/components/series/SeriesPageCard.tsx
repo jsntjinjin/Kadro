@@ -124,9 +124,9 @@ export function SeriesPageCard({
   };
 
   return (
-    <div className="atelier-panel flex flex-col overflow-hidden rounded-2xl transition-colors hover:border-[var(--border-strong)]">
+    <div className="atelier-panel flex flex-col overflow-hidden hover:border-[var(--border-strong)]">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2.5">
         <div className="flex items-center gap-2">
           <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent)]">
             #{String(page.page_index + 1).padStart(2, "0")}
@@ -209,7 +209,7 @@ export function SeriesPageCard({
               <button
                 type="button"
                 onClick={() => setLightboxUrl(vaultAssetUrl(page.file_path!))}
-                className="absolute right-2 top-2 rounded-full border border-white/15 bg-black/65 p-1.5 text-white opacity-0 backdrop-blur-md transition-opacity hover:bg-black/85 group-hover/preview:opacity-100 cursor-pointer"
+                className="media-action absolute right-2 top-2 opacity-0 transition-opacity group-hover/preview:opacity-100 focus-visible:opacity-100"
                 title={t("series.page.viewFull")}
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -270,7 +270,7 @@ export function SeriesPageCard({
                         e.stopPropagation();
                         onRequestDeleteHistoryAsset(page, hist);
                       }}
-                      className="absolute right-0 top-0 rounded-bl bg-black/80 p-0.5 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--status-danger)] cursor-pointer"
+                      className="media-action absolute right-0 top-0 rounded-md p-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-red-700"
                       title={t("series.page.deleteVersion")}
                     >
                       <X className="h-2.5 w-2.5" />
@@ -293,7 +293,7 @@ export function SeriesPageCard({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => commitEdits()}
-            className="atelier-input h-7 w-full rounded-lg px-2.5 text-xs"
+            className="atelier-input h-7"
           />
         </div>
 
@@ -306,7 +306,7 @@ export function SeriesPageCard({
             onChange={(e) => setCopyText(e.target.value)}
             onBlur={() => commitEdits()}
             placeholder={t("series.page.copyPlaceholder")}
-            className="atelier-input h-7 w-full rounded-lg px-2.5 text-xs"
+            className="atelier-input h-7"
           />
         </div>
 
@@ -319,7 +319,7 @@ export function SeriesPageCard({
             onChange={(e) => setPrompt(e.target.value)}
             onBlur={() => commitEdits()}
             rows={6}
-            className="atelier-input min-h-[124px] w-full resize-y rounded-lg p-2.5 font-mono text-[11px] leading-relaxed"
+            className="atelier-input min-h-[124px] font-mono text-[11px]"
           />
         </div>
 

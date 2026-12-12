@@ -19,7 +19,7 @@ export const zhGallery = {
   "gallery.refs.scopeGlobal": "全局",
   "gallery.refs.scopePage": "本页",
 
-  "gallery.toolbar.searchPlaceholder": "搜索想法、Prompt、模型或套图名称...",
+  "gallery.toolbar.searchPlaceholder": "搜索作品、提示词、模型…",
   "gallery.toolbar.filterAll": "全部",
   "gallery.toolbar.filterSingle": "单图",
   "gallery.toolbar.filterSeries": "套图",

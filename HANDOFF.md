@@ -30,12 +30,19 @@
 
 ## 2. 已实现核心功能清单
 
+六个主视图共用深浅主题。作品库、灵感库和素材包共用搜索框，套图与设置复用创作台的本地画风缩略图。布局验证使用模拟数据，覆盖 1440 × 900 中文深色及 1080 × 700 英文浅色大字号。
+
+应用内弹窗、抽屉与灯箱复用 `src/components/ui/Dialog.tsx`，标题、滚动区及操作栏样式集中在 `src/styles/globals.css`。
+
+按钮和下拉菜单复用 `Button.tsx`、`Primitives.tsx`。输入框、编辑区、分段按钮和图片操作分别使用 `atelier-input`、`studio-editor`、`segmented` 和 `media-action`。已用模拟数据验证长列表滚动、键盘选项切换及嵌套弹窗焦点恢复。
+
 1. **渠道与模型配置（`settings`）**
    - OpenAI / OneAPI / OpenRouter / SiliconFlow / 自定义 OpenAI 兼容渠道预设；连通性测试、`/v1/models` 拉取、Prompt 模型与生图模型解耦绑定。
    - API Key 本地加密存储（`.vault.key` + `.secrets.enc`，Unix `0600` 权限）。
    - 主题切换（暗/亮）、UI 字号档位（`compact` / `standard` / `comfortable`）、默认 Prompt 语言、**中/英双语界面切换**（`ui_language`: `system` / `zh-CN` / `en`，含左侧边栏快捷切换与设置页选择器，并与生图 Prompt 输出语言 `default_prompt_lang` 独立解耦；支持原生 macOS 菜单与桌面托盘菜单实时切换、后端错误与任务标签本地化、以及英文版外挂素材包规范 `docs/EXTERNAL_PACK_SPEC.en.md`）、默认并发数、SFW 过滤开关。
    - **自定义数据目录迁移**：支持切换自定义目录、回退默认目录、无损复制 `kadro.db` / 密钥 / `vault/` / `pack-thumbs/`、自动备份目标旧库（`backups/pre-migrate-*`），以及目录失效时保留配置并自动回退默认目录。
 2. **创作台（`studio`）**
+   - 2026-12-12：创作台新增六种内置画风预览，点选后再次点击取消；自定义及外挂画风保留下拉选择。右侧参数独立滚动，生成按钮固定。预览为本地 WebP，钢笔淡彩、胶片和孔版分别改编自 Unsplash [湖景](https://images.unsplash.com/photo-1470770841072-f978cf4d019e)、[人像](https://images.unsplash.com/photo-1494790108377-be9c29b29330)、[山景](https://images.unsplash.com/photo-1519681393784-d120267933ba)。
    - 流式 Prompt 润色（6 套内置可编辑模板）+ 侧边多轮对话微调 + 版本快照回退。
    - 视觉配方积木（画风 / 配色 / 版式持久化在 `recipe_block_presets` 表，可增删改）+ 纯宽高比社媒尺寸预设同步。
    - 多角色参考图槽位（`subject` / `pose` / `clothes` / `style` / `general`）、Vision 看图反推与 `identityGuard` 主体守卫。

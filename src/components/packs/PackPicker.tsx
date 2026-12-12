@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Eye, Plus, Search } from "lucide-react";
+import { Eye, FolderOpen, Plus } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { formatPackRole } from "@/lib/packMeta";
 import { packThumbUrl } from "@/lib/tauri-api";
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/Dialog";
 import {
   Badge,
+  SearchField,
   Select,
   SelectContent,
   SelectItem,
@@ -102,24 +103,19 @@ export function PackPicker({ series = false }: { series?: boolean }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
-      <Content className={series ? "max-w-3xl" : "w-[540px]"}>
-        <DialogHeader className={series ? undefined : "atelier-header mb-0 p-4 pr-12"}>
+      <Content className={series ? "h-[82vh] max-w-3xl" : "w-[540px]"}>
+        <DialogHeader icon={FolderOpen}>
           <DialogTitle>{t(!series ? "studio.packDrawer.title" : target?.type === "global"
             ? "series.packPicker.titleGlobal" : "series.packPicker.titlePage", { total })}</DialogTitle>
-          <DialogDescription>{t(series ? "series.packPicker.desc" : "studio.packDrawer.desc")}</DialogDescription>
+          <DialogDescription className="sr-only">{t(series ? "series.packPicker.desc" : "studio.packDrawer.desc")}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t(series ? "series.packPicker.searchPlaceholder" : "studio.packDrawer.searchPlaceholder")}
-              className="atelier-input h-8 w-full rounded-lg pl-8 pr-3 text-xs"
-            />
-          </div>
+        <div className="shrink-0 space-y-3 px-5 py-4">
+          <SearchField
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t(series ? "series.packPicker.searchPlaceholder" : "studio.packDrawer.searchPlaceholder")}
+          />
 
           <div className="grid grid-cols-3 gap-2">
             <Select
@@ -176,7 +172,8 @@ export function PackPicker({ series = false }: { series?: boolean }) {
         </div>
 
         {packs.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="workspace-empty flex-1">
+            <FolderOpen />
             <p className="text-xs text-[var(--text-secondary)]">
               {t(series ? "series.packPicker.emptyPacks" : "studio.packDrawer.emptyPacks")}
             </p>
@@ -191,9 +188,10 @@ export function PackPicker({ series = false }: { series?: boolean }) {
             </Button>
           </div>
         ) : (
-          <div ref={scrollRef} className={series ? "h-[420px] overflow-y-auto overflow-x-hidden pr-1" : "min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3"}>
+          <div ref={scrollRef} className="dialog-body flex-1 overflow-x-hidden bg-[var(--bg-canvas)]">
             {items.length === 0 && !loading ? (
-              <div className="flex h-full items-center justify-center py-10 text-xs text-[var(--text-muted)]">
+              <div className="workspace-empty h-full">
+                <FolderOpen />
                 {t("studio.packDrawer.noResults")}
               </div>
             ) : (
@@ -204,13 +202,13 @@ export function PackPicker({ series = false }: { series?: boolean }) {
                   minColumnWidth={series ? 190 : 200}
                   maxColumns={series ? 3 : 2}
                   minColumns={2}
-                  gap={10}
+                  gap={12}
                   strategy="row-order"
                   renderItem={(item) => {
                     const visibleTags = item.tags.slice(0, 2);
                     const hiddenTagCount = Math.max(0, item.tags.length - visibleTags.length);
                     return (
-                      <div className="group flex flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] transition-colors hover:border-[var(--border-strong)]">
+                      <div className="atelier-panel group flex flex-col overflow-hidden hover:border-[var(--border-strong)]">
                         <div
                           role="button"
                           tabIndex={0}
@@ -245,7 +243,7 @@ export function PackPicker({ series = false }: { series?: boolean }) {
                             {t("studio.packDrawer.detailBadge")}
                           </span>
                         </div>
-                        <div className="flex flex-col gap-1.5 p-2">
+                        <div className="flex flex-col gap-2 p-3">
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-xs font-medium" title={item.title}>
@@ -258,7 +256,7 @@ export function PackPicker({ series = false }: { series?: boolean }) {
                             </div>
                             <Button
                               size="sm"
-                              variant="primary"
+                              variant="accent"
                               onClick={() => injectPackItem(item)}
                             >
                               <Plus className="h-3 w-3" />
@@ -273,7 +271,7 @@ export function PackPicker({ series = false }: { series?: boolean }) {
                                   key={tag}
                                   type="button"
                                   onClick={() => setSearch(tag)}
-                                  className="max-w-full truncate rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                                  className="compact-action block max-w-full truncate px-1.5 text-[10px]"
                                   title={t("studio.packDrawer.filterByTag", { tag })}
                                 >
                                   {tag}

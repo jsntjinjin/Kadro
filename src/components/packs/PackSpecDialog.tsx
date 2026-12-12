@@ -211,7 +211,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
                     }),
                   )
                 }
-                className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="compact-action"
               >
                 {copied ? (
                   <>
@@ -237,20 +237,19 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[84vh] max-h-[820px] w-[94vw] max-w-4xl flex-col overflow-hidden p-0">
-        <DialogHeader className="mb-0 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 pr-12">
+      <DialogContent className="h-[84vh] max-h-[820px] max-w-4xl">
+        <DialogHeader icon={BookOpen}>
           <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-[var(--text-primary)]" />
             <DialogTitle className="text-base">{t("packs.spec.title")}</DialogTitle>
             <Badge>kadro-pack v1</Badge>
           </div>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {t("packs.spec.desc")}
           </DialogDescription>
         </DialogHeader>
 
         {/* Action Toolbar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-5 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -303,15 +302,11 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
             ) : null}
           </div>
 
-          <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+          <div className="segmented inline-flex">
             <button
               type="button"
               onClick={() => setViewMode("rendered")}
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
-                viewMode === "rendered"
-                  ? "bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)]"
-                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              }`}
+              aria-pressed={viewMode === "rendered"}
             >
               <FileText className="h-3 w-3" />
               {t("packs.spec.viewRendered")}
@@ -319,11 +314,7 @@ export function PackSpecDialog({ open, onOpenChange }: PackSpecDialogProps) {
             <button
               type="button"
               onClick={() => setViewMode("raw")}
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
-                viewMode === "raw"
-                  ? "bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)]"
-                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              }`}
+              aria-pressed={viewMode === "raw"}
             >
               <Code2 className="h-3 w-3" />
               {t("packs.spec.viewRaw")}

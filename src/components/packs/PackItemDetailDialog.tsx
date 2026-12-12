@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Plus, Tag } from "lucide-react";
+import { Check, Copy, FolderOpen, Plus, Tag } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { formatAppError } from "@/i18n/errorTranslator";
 import { formatAuxImageLabel, formatPackRole, parsePackItemMetaEntries } from "@/lib/packMeta";
@@ -104,11 +104,11 @@ export function PackItemDetailDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="flex h-[80vh] max-h-[720px] w-[92vw] max-w-3xl flex-col overflow-hidden p-0">
+      <DialogContent className="h-[82vh] max-h-[760px] max-w-4xl">
         {item ? (
           <>
-            <DialogHeader className="atelier-header mb-0 shrink-0 px-5 py-3.5 pr-12">
-              <DialogTitle className="truncate text-base">{item.title}</DialogTitle>
+            <DialogHeader icon={FolderOpen}>
+              <DialogTitle className="truncate" title={item.title}>{item.title}</DialogTitle>
               <DialogDescription className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <Badge>{formatPackRole(item.role, locale)}</Badge>
                 {item.category ? <Badge>{item.category}</Badge> : null}
@@ -123,8 +123,8 @@ export function PackItemDetailDialog({
 
             <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               {/* Left: Full Image & Aux Switcher */}
-              <div className="flex min-h-0 flex-col gap-2.5 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 md:border-b-0 md:border-r">
-                <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2">
+              <div className="atelier-grid-bg flex min-h-0 flex-col gap-3 overflow-hidden border-b border-[var(--border-subtle)] p-5 md:border-b-0 md:border-r">
+                <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
                   {activeRelPath ? (
                     <img
                       src={packImageUrl(item.pack_id, activeRelPath)}
@@ -139,7 +139,7 @@ export function PackItemDetailDialog({
                 </div>
 
                 {galleryImages.length > 1 ? (
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                  <div className="flex max-h-28 shrink-0 flex-wrap gap-1.5 overflow-y-auto">
                     {galleryImages.map((g) => {
                       const active = g.relPath === activeRelPath;
                       return (
@@ -147,11 +147,8 @@ export function PackItemDetailDialog({
                           key={g.relPath}
                           type="button"
                           onClick={() => setActiveRelPath(g.relPath)}
-                          className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors cursor-pointer ${
-                            active
-                              ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)]"
-                              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
-                          }`}
+                          aria-pressed={active}
+                          className="compact-action gap-1.5 py-1"
                         >
                           <img
                             src={packImageUrl(item.pack_id, g.relPath)}
@@ -168,10 +165,10 @@ export function PackItemDetailDialog({
 
               {/* Right: Structured Metadata, Tags, Prompt Snippet */}
               <div className="flex min-h-0 flex-col overflow-hidden bg-[var(--bg-surface)]">
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                <div className="dialog-body flex-1 space-y-5">
                   {metaEntries.length > 0 ? (
-                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-                      <div className="mb-2 text-[11px] font-medium text-[var(--text-secondary)]">
+                    <div>
+                      <div className="mb-3 text-sm font-semibold">
                         {t("packs.detail.metaTitle")}
                       </div>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
@@ -191,8 +188,8 @@ export function PackItemDetailDialog({
                   ) : null}
 
                   {item.tags.length > 0 ? (
-                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
-                      <div className="mb-2 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                    <div className="border-t border-[var(--border-subtle)] pt-4">
+                      <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
                         <Tag className="h-3 w-3" />
                         {t("packs.detail.tagsTitle", { count: item.tags.length })}
                       </div>
@@ -206,7 +203,7 @@ export function PackItemDetailDialog({
                                 onSelectTag(tag);
                                 onClose();
                               }}
-                              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                              className="compact-action"
                               title={t("packs.card.filterByTag", { tag })}
                             >
                               {tag}
@@ -222,15 +219,15 @@ export function PackItemDetailDialog({
                   ) : null}
 
                   {item.prompt_snippet ? (
-                    <div className="flex flex-col rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                    <div className="border-t border-[var(--border-subtle)] pt-4">
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                        <span className="text-sm font-semibold">
                           {t("packs.detail.promptTitle")}
                         </span>
                         <button
                           type="button"
                           onClick={() => void handleCopyPrompt()}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                          className="compact-action"
                         >
                           {copiedPrompt ? (
                             <>
@@ -253,7 +250,7 @@ export function PackItemDetailDialog({
                 </div>
 
                 {onInject ? (
-                  <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border-subtle)] p-3.5">
+                  <div className="dialog-actions">
                     <Button variant="secondary" size="sm" onClick={onClose}>
                       {t("packs.detail.close")}
                     </Button>

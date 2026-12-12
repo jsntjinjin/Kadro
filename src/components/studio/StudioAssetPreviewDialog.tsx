@@ -165,10 +165,10 @@ export function StudioAssetPreviewDialog({
         if (!open) onChangeAssetId(null);
       }}
     >
-      <DialogContent className="flex h-[82vh] max-h-[760px] w-[92vw] max-w-4xl flex-col overflow-hidden p-0">
+      <DialogContent className="h-[82vh] max-h-[760px] max-w-4xl">
         {currentItem ? (
           <>
-            <DialogHeader className="atelier-header mb-0 shrink-0 px-5 py-3.5 pr-12">
+            <DialogHeader icon={ImagePlus}>
               <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
                 <span>{t("studio.preview.title")}</span>
                 {items.length > 1 ? (
@@ -208,7 +208,7 @@ export function StudioAssetPreviewDialog({
                     type="button"
                     onClick={() => stepItem(-1)}
                     title={t("studio.preview.prevKey")}
-                    className="absolute left-3.5 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
+                    className="media-action absolute left-3.5 z-10 p-2"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -217,7 +217,7 @@ export function StudioAssetPreviewDialog({
                 <img
                   src={vaultAssetUrl(currentItem.asset.file_path)}
                   alt={currentItem.generation.raw_prompt}
-                  className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+                  className="max-h-full max-w-full rounded-lg object-contain"
                 />
 
                 {items.length > 1 ? (
@@ -225,7 +225,7 @@ export function StudioAssetPreviewDialog({
                     type="button"
                     onClick={() => stepItem(1)}
                     title={t("studio.preview.nextKey")}
-                    className="absolute right-3.5 z-10 rounded-full border border-white/15 bg-black/65 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/85 cursor-pointer"
+                    className="media-action absolute right-3.5 z-10 p-2"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -234,17 +234,17 @@ export function StudioAssetPreviewDialog({
 
               {/* Right: Prompt & Quick Actions */}
               <div className="flex min-h-0 flex-col overflow-hidden bg-[var(--bg-surface)]">
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-                  <div className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3.5">
+                <div className="dialog-body flex-1 space-y-5">
+                  <div>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                      <span className="text-sm font-semibold">
                         {t("studio.preview.promptTitle")}
                       </span>
                       {primaryPrompt ? (
                         <button
                           type="button"
                           onClick={() => void handleCopyPrompt()}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                          className="compact-action"
                         >
                           {copiedPrompt ? (
                             <>
@@ -266,8 +266,8 @@ export function StudioAssetPreviewDialog({
                   </div>
 
                   {hasDistinctRawIdea ? (
-                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
-                      <div className="mb-1 text-[10px] font-medium text-[var(--text-muted)]">
+                    <div className="border-t border-[var(--border-subtle)] pt-4">
+                      <div className="mb-2 text-sm font-semibold">
                         {t("studio.preview.rawIdea")}
                       </div>
                       <p className="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-[var(--text-secondary)]">
@@ -277,7 +277,7 @@ export function StudioAssetPreviewDialog({
                   ) : null}
                 </div>
 
-                <div className="shrink-0 space-y-2 border-t border-[var(--border-subtle)] p-3.5">
+                <div className="shrink-0 space-y-2 border-t border-[var(--border-subtle)] px-5 py-4">
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       variant="primary"

@@ -154,7 +154,7 @@ export function App() {
         <div
           role="status"
           aria-live="assertive"
-          className="fixed left-1/2 top-5 z-[200] -translate-x-1/2 overflow-hidden rounded-2xl border border-white/15 bg-[#191714]/92 text-[#f5f1eb] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+          className="fixed left-1/2 top-5 z-[200] -translate-x-1/2 overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-elevated)]"
         >
           <div className="flex items-center gap-3 px-4 py-2.5 text-xs">
             <kbd className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-sans text-[11px] font-semibold tracking-wide text-[var(--accent)]">
@@ -163,7 +163,7 @@ export function App() {
             <div className="space-y-0.5">
               <div className="font-medium">{translate("quit.pressAgain")}</div>
               {quitPrompt.activeJobs > 0 && (
-                <div className="text-[11px] text-amber-300">
+                <div className="text-[11px] text-[var(--status-warning)]">
                   {translate("quit.activeJobsWarning", { count: quitPrompt.activeJobs })}
                 </div>
               )}
@@ -171,12 +171,12 @@ export function App() {
             <button
               type="button"
               onClick={() => void api.confirmQuitApp()}
-              className="ml-1 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors hover:bg-white/20 cursor-pointer"
+              className="ml-1 shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               {translate("quit.quitNow")}
             </button>
           </div>
-          <div className="h-0.5 w-full bg-white/10">
+          <div className="h-0.5 w-full bg-[var(--border-subtle)]">
             <div
               key={quitPrompt.seq}
               className="h-full origin-left bg-[var(--accent)]"

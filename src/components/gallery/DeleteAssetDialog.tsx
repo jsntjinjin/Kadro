@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { vaultAssetUrl } from "@/lib/tauri-api";
 import type { GalleryItem } from "@/types";
@@ -59,7 +60,7 @@ export function DeleteAssetDialog({
       }}
     >
       <DialogContent className="max-w-md">
-        <DialogHeader>
+        <DialogHeader icon={Trash2}>
           <DialogTitle>{target?.dialogTitle || t("gallery.deleteAsset.title")}</DialogTitle>
           <DialogDescription>
             {target?.dialogDescription || t("gallery.deleteAsset.desc")}
@@ -67,7 +68,7 @@ export function DeleteAssetDialog({
         </DialogHeader>
 
         {target && (
-          <div className="space-y-4">
+          <div className="dialog-body space-y-5">
             <div className="flex items-center gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
               {target.thumbPath ? (
                 <img
@@ -92,7 +93,7 @@ export function DeleteAssetDialog({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="dialog-actions">
               <Button variant="secondary" disabled={deleting} onClick={onCancel}>
                 {t("common.cancel")}
               </Button>

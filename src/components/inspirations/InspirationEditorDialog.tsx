@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import {
-  ClipboardPaste,
   CopyPlus,
   Eye,
   ImagePlus,
@@ -520,19 +519,19 @@ export function InspirationEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-w-5xl">
+        <DialogHeader icon={ImagePlus}>
           <DialogTitle>
             {editing ? t("inspirations.editor.editTitle") : t("inspirations.editor.createTitle")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {t("inspirations.editor.desc")}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 gap-5 text-xs md:grid-cols-12">
+        <div className="dialog-body grid grid-cols-1 gap-5 md:grid-cols-12">
           {/* Left Column: Example Preview Image, Optional Reference Images & Metadata */}
-          <div className="space-y-3 md:col-span-5">
+          <div className="min-w-0 space-y-4 md:col-span-5 md:border-r md:border-[var(--border-subtle)] md:pr-5">
             {/* Example Preview Images */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -633,7 +632,7 @@ export function InspirationEditorDialog({
                                   handleRemoveSampleAt(idx);
                                 }}
                                 title={t("inspirations.editor.removeSampleTitle")}
-                                className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-white opacity-0 transition-opacity hover:bg-[var(--status-danger)] group-hover:opacity-100 cursor-pointer"
+                                className="media-action absolute right-0.5 top-0.5 size-4 rounded-md p-0 opacity-0 transition-opacity hover:bg-red-700 group-hover:opacity-100 focus-visible:opacity-100"
                               >
                                 <X className="h-2.5 w-2.5" />
                               </button>
@@ -698,19 +697,12 @@ export function InspirationEditorDialog({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-1.5 py-6 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2 py-6 text-center" title={t("inspirations.editor.dropSampleTitle")}>
                     {uploadingExample ? (
                       <Loader2 className="h-6 w-6 animate-spin text-[var(--text-muted)]" />
                     ) : (
                       <ImagePlus className="h-6 w-6 text-[var(--text-muted)]" />
                     )}
-                    <div className="font-medium text-[var(--text-primary)]">
-                      {t("inspirations.editor.dropSampleTitle")}
-                    </div>
-                    <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
-                      <ClipboardPaste className="h-3 w-3" />
-                      <span>{t("inspirations.editor.pasteSampleHint")}</span>
-                    </div>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -756,7 +748,7 @@ export function InspirationEditorDialog({
                   <span className="text-[11px] font-medium text-[var(--text-secondary)]">
                     {t("inspirations.editor.templateRefsTitle", { count: refImages.length })}
                   </span>
-                  <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="sr-only">
                     {t("inspirations.editor.templateRefsHint")}
                   </div>
                 </div>
@@ -852,7 +844,7 @@ export function InspirationEditorDialog({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t("inspirations.editor.titlePlaceholder")}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                className="atelier-input"
               />
             </div>
 
@@ -865,7 +857,7 @@ export function InspirationEditorDialog({
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   placeholder={t("inspirations.editor.categoryPlaceholder")}
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                  className="atelier-input"
                 />
                 <div className="mt-1 flex flex-wrap gap-1">
                   {CATEGORY_SUGGESTIONS.map((cat) => (
@@ -873,11 +865,8 @@ export function InspirationEditorDialog({
                       key={cat}
                       type="button"
                       onClick={() => setCategory(localizeInspirationCategory(cat, locale))}
-                      className={`rounded px-1.5 py-0.5 text-[10px] cursor-pointer transition-colors ${
-                        canonicalizeInspirationCategory(category) === cat
-                          ? "bg-[var(--cta-bg)] text-[var(--cta-text)]"
-                          : "bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                      }`}
+                      aria-pressed={canonicalizeInspirationCategory(category) === cat}
+                      className="compact-action px-1.5 text-[10px]"
                     >
                       {localizeInspirationCategory(cat, locale)}
                     </button>
@@ -913,7 +902,7 @@ export function InspirationEditorDialog({
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
                 placeholder={t("inspirations.editor.tagsPlaceholder")}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                className="atelier-input"
               />
             </div>
 
@@ -926,7 +915,7 @@ export function InspirationEditorDialog({
                   value={sourceAuthor}
                   onChange={(e) => setSourceAuthor(e.target.value)}
                   placeholder="@creator"
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                  className="atelier-input"
                 />
               </div>
               <div>
@@ -937,14 +926,14 @@ export function InspirationEditorDialog({
                   value={sourceUrl}
                   onChange={(e) => setSourceUrl(e.target.value)}
                   placeholder="https://..."
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                  className="atelier-input"
                 />
               </div>
             </div>
           </div>
 
           {/* Right Column: Original Prompt & Parameterized Template */}
-          <div className="space-y-3 md:col-span-7">
+          <div className="min-w-0 space-y-4 md:col-span-7">
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <label className="text-[11px] font-medium text-[var(--text-secondary)]">
@@ -970,7 +959,7 @@ export function InspirationEditorDialog({
                 readOnly={aiBusy}
                 onChange={(e) => setOriginalPrompt(e.target.value)}
                 placeholder={t("inspirations.editor.originalPromptPlaceholder")}
-                className="min-h-[132px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
+                className="atelier-input min-h-[132px] font-mono text-[11px]"
               />
             </div>
 
@@ -995,7 +984,7 @@ export function InspirationEditorDialog({
                 readOnly={extractingTpl}
                 onChange={(e) => handleTemplatePromptChange(e.target.value)}
                 placeholder={t("inspirations.editor.templatePromptPlaceholder")}
-                className="min-h-[156px] w-full resize-y rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px] leading-relaxed"
+                className="atelier-input min-h-[156px] font-mono text-[11px]"
               />
             </div>
 
@@ -1022,13 +1011,13 @@ export function InspirationEditorDialog({
                         value={v.label}
                         onChange={(e) => updateVarField(v.key, "label", e.target.value)}
                         placeholder={t("inspirations.editor.varLabelPlaceholder")}
-                        className="col-span-4 h-7 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11px]"
+                        className="atelier-input col-span-4 h-7 px-2 text-[11px]"
                       />
                       <input
                         value={v.default_value}
                         onChange={(e) => updateVarField(v.key, "default_value", e.target.value)}
                         placeholder={t("inspirations.editor.varDefaultPlaceholder")}
-                        className="col-span-5 h-7 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11px]"
+                        className="atelier-input col-span-5 h-7 px-2 text-[11px]"
                       />
                     </div>
                   ))}
@@ -1045,7 +1034,7 @@ export function InspirationEditorDialog({
                   value={negativePrompt}
                   onChange={(e) => setNegativePrompt(e.target.value)}
                   placeholder="watermark, lowres..."
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono text-[11px]"
+                  className="atelier-input font-mono text-[11px]"
                 />
               </div>
               <div>
@@ -1056,14 +1045,14 @@ export function InspirationEditorDialog({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={t("inspirations.editor.notesPlaceholder")}
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                  className="atelier-input"
                 />
               </div>
             </div>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="dialog-actions">
           <Button variant="secondary" disabled={saving} onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>

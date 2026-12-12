@@ -11,14 +11,15 @@ export const zhInspirations = {
   "inspirations.toast.appliedToStudio": "已将模板「{{title}}」套用到创作台",
 
   "inspirations.header.title": "灵感模板库",
-  "inspirations.header.countBadge": "{{count}} 条收藏",
+  "inspirations.header.countBadge": "{{count}} 个模板",
   "inspirations.header.subtitle": "沉淀优秀示例图与 Prompt，抽离 {{变量}} 后一键复刻或换主体生成",
-  "inspirations.header.searchPlaceholder": "搜索标题、Prompt、标签、作者...",
+  "inspirations.header.searchPlaceholder": "搜索标题、标签、作者…",
   "inspirations.header.favoritesOnly": "仅收藏",
   "inspirations.header.newTemplate": "新建灵感模板",
 
   "inspirations.loading": "加载灵感模板中...",
-  "inspirations.empty.title": "还没有收藏的灵感模板",
+  "inspirations.empty.title": "暂无灵感模板",
+  "inspirations.empty.noMatch": "暂无匹配的灵感模板",
   "inspirations.empty.desc": "点击右上角「新建灵感模板」，保存示例图与 Prompt，支持直接 Cmd+V 粘贴图片并用 AI 抽离可替换变量。",
   "inspirations.empty.cta": "立即收藏第一条",
 

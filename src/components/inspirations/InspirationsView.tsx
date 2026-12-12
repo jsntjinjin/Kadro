@@ -10,7 +10,6 @@ import {
   Heart,
   Image as ImageIcon,
   Plus,
-  Search,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -39,7 +38,7 @@ import {
   DialogTitle,
 } from "@/components/ui/Dialog";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
-import { Badge } from "@/components/ui/Primitives";
+import { Badge, SearchField } from "@/components/ui/Primitives";
 import { InspirationApplyDialog } from "./InspirationApplyDialog";
 import { InspirationEditorDialog } from "./InspirationEditorDialog";
 
@@ -175,31 +174,25 @@ export function InspirationsView() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-transparent">
       {/* Header Bar */}
-      <header className="atelier-header flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-sm font-semibold tracking-tight">{t("inspirations.header.title")}</h1>
-            <Badge variant="accent">{t("inspirations.header.countBadge", { count: items.length })}</Badge>
-          </div>
-          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            {t("inspirations.header.subtitle")}
-          </p>
+      <header className="workspace-heading xl:px-8">
+        <div className="flex items-center gap-3">
+          <h1>{t("inspirations.header.title")}</h1>
+          <span className="text-xs tabular-nums text-[var(--text-muted)]">
+            {t("inspirations.header.countBadge", { count: items.length })}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("inspirations.header.searchPlaceholder")}
-              className="atelier-input h-8 w-full rounded-full pl-8 pr-3.5 text-xs placeholder:text-[var(--text-muted)]"
-            />
-          </div>
+          <SearchField
+            className="w-60 xl:w-80"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("inspirations.header.searchPlaceholder")}
+          />
 
           <Button
-            size="sm"
-            variant={favoritesOnly ? "primary" : "secondary"}
+            variant={favoritesOnly ? "accent" : "secondary"}
+            aria-pressed={favoritesOnly}
             onClick={() => setFavoritesOnly(!favoritesOnly)}
           >
             <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
@@ -207,7 +200,6 @@ export function InspirationsView() {
           </Button>
 
           <Button
-            size="sm"
             variant="primary"
             onClick={() => {
               setEditingItem(null);
@@ -222,15 +214,12 @@ export function InspirationsView() {
 
       {/* Category Filter Bar */}
       {categories.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 px-5 py-2.5 text-xs">
+        <div className="mb-4 flex max-h-24 shrink-0 flex-wrap items-center gap-1 overflow-y-auto px-5 xl:px-8">
           <button
             type="button"
             onClick={() => setSelectedCategory(null)}
-            className={`rounded-full px-3 py-1 text-[11px] cursor-pointer transition-all duration-150 ${
-              selectedCategory === null
-                ? "border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
-                : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-            }`}
+            aria-pressed={selectedCategory === null}
+            className="filter-option"
           >
             {t("common.all")}
           </button>
@@ -239,11 +228,8 @@ export function InspirationsView() {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(selectedCategory === cat ? null : cat)}
-              className={`rounded-full px-3 py-1 text-[11px] cursor-pointer transition-all duration-150 ${
-                selectedCategory === cat
-                  ? "border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              }`}
+              aria-pressed={selectedCategory === cat}
+              className="filter-option max-w-full truncate"
             >
               {localizeInspirationCategory(cat, locale)}
             </button>
@@ -252,31 +238,15 @@ export function InspirationsView() {
       )}
 
       {/* Grid Content */}
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-5 xl:px-8">
         {loading && items.length === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
             {t("inspirations.loading")}
           </div>
         ) : items.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-            <Bookmark className="h-10 w-10 text-[var(--text-muted)]" />
-            <div>
-              <div className="text-sm font-medium">{t("inspirations.empty.title")}</div>
-              <p className="mt-1 max-w-md text-xs text-[var(--text-muted)]">
-                {t("inspirations.empty.desc")}
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => {
-                setEditingItem(null);
-                setEditorOpen(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t("inspirations.empty.cta")}
-            </Button>
+          <div className="workspace-empty h-full">
+            <Bookmark />
+            <p>{t(search || favoritesOnly || selectedCategory ? "inspirations.empty.noMatch" : "inspirations.empty.title")}</p>
           </div>
         ) : (
           <MasonryGrid
@@ -303,7 +273,7 @@ export function InspirationsView() {
               const activeSample = samples[activeSampleIdx] ?? null;
               const displayPrompt = item.template_prompt.trim() || item.original_prompt.trim();
               return (
-                <div className="atelier-panel group flex flex-col overflow-hidden rounded-2xl transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-lg">
+                <div className="atelier-panel group flex flex-col overflow-hidden hover:border-[var(--border-strong)]">
                   {/* Visual Preview (natural aspect ratio masonry) */}
                   <div className="group/preview relative w-full overflow-hidden bg-[var(--bg-canvas)]">
                     {activeSample ? (
@@ -352,7 +322,7 @@ export function InspirationsView() {
                           ? t("inspirations.card.unfavorite")
                           : t("inspirations.card.favorite")
                       }
-                      className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/80 cursor-pointer"
+                      className="media-action absolute right-2.5 top-2.5 size-7 p-1"
                     >
                       <Heart
                         className={`h-3.5 w-3.5 ${
@@ -373,7 +343,7 @@ export function InspirationsView() {
                             }));
                           }}
                           title={t("inspirations.card.prevSample")}
-                          className="absolute left-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover/preview:opacity-100 cursor-pointer"
+                          className="media-action absolute left-1.5 top-1/2 size-6 -translate-y-1/2 p-1 opacity-0 transition-opacity group-hover/preview:opacity-100 focus-visible:opacity-100"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" />
                         </button>
@@ -387,7 +357,7 @@ export function InspirationsView() {
                             }));
                           }}
                           title={t("inspirations.card.nextSample")}
-                          className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover/preview:opacity-100 cursor-pointer"
+                          className="media-action absolute right-1.5 top-1/2 size-6 -translate-y-1/2 p-1 opacity-0 transition-opacity group-hover/preview:opacity-100 focus-visible:opacity-100"
                         >
                           <ChevronRight className="h-3.5 w-3.5" />
                         </button>
@@ -420,7 +390,7 @@ export function InspirationsView() {
                   <div className="flex flex-1 flex-col justify-between space-y-2.5 p-3">
                     <div className="space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-1 text-xs font-semibold text-[var(--text-primary)]">
+                        <h3 className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
                           {item.title}
                         </h3>
                         {item.usage_count > 0 && (
@@ -446,7 +416,7 @@ export function InspirationsView() {
                         </div>
                       )}
 
-                      <p className="line-clamp-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-2.5 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                      <p className="line-clamp-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                         {displayPrompt || t("inspirations.card.noTextPrompt")}
                       </p>
 
@@ -469,7 +439,7 @@ export function InspirationsView() {
                       <div className="flex items-center gap-1.5">
                         <Button
                           size="sm"
-                          variant="primary"
+                          variant="accent"
                           className="min-w-0 flex-1 px-2.5"
                           onClick={() => setApplyingItem(item)}
                         >
@@ -583,14 +553,14 @@ export function InspirationsView() {
         }}
       >
         <DialogContent className="max-w-md">
-          <DialogHeader>
+          <DialogHeader icon={Trash2}>
             <DialogTitle>{t("inspirations.delete.title")}</DialogTitle>
             <DialogDescription>
               {t("inspirations.delete.desc")}
             </DialogDescription>
           </DialogHeader>
           {pendingDelete && (
-            <div className="space-y-4">
+            <div className="dialog-body space-y-5">
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
                 <div className="font-medium text-[var(--text-primary)]">{pendingDelete.title}</div>
                 <div className="mt-1 line-clamp-2 text-[11px] text-[var(--text-muted)]">
@@ -599,7 +569,7 @@ export function InspirationsView() {
                     t("inspirations.delete.noPrompt")}
                 </div>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="dialog-actions">
                 <Button
                   variant="secondary"
                   disabled={deleting}

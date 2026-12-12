@@ -3,12 +3,26 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 export const Tooltip = TooltipPrimitive.Root;
 export const TooltipTrigger = TooltipPrimitive.Trigger;
+
+export function SearchField({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className={cn("relative min-w-0 text-[var(--text-muted)] focus-within:text-[var(--accent)]", className)}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 transition-colors" />
+      <input
+        type="search"
+        aria-label={props.placeholder}
+        className="atelier-input pl-9 pr-3"
+        {...props}
+      />
+    </div>
+  );
+}
 
 export function TooltipContent({
   className,
@@ -55,7 +69,7 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        "inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1",
+        "inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1",
         className,
       )}
       {...props}
@@ -91,14 +105,14 @@ export function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent-border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)] cursor-pointer",
+        "atelier-input group/select flex items-center justify-between gap-2 text-left data-[placeholder]:text-[var(--text-muted)]",
         className,
       )}
       {...props}
     >
       <span className="truncate">{children}</span>
-      <SelectPrimitive.Icon>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+      <SelectPrimitive.Icon asChild>
+        <ChevronDown className="size-3.5 shrink-0 text-[var(--text-muted)] motion-safe:transition-[rotate,color] group-data-[state=open]/select:rotate-180 group-data-[state=open]/select:text-[var(--accent)]" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -113,16 +127,23 @@ export function SelectContent({
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         position="popper"
-        sideOffset={4}
+        sideOffset={5}
+        collisionPadding={8}
         className={cn(
-          "z-50 max-h-64 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-glass)] p-1 text-[var(--text-primary)] shadow-[var(--shadow-elevated)] backdrop-blur-xl",
+          "z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(max(24rem,var(--radix-select-trigger-width)),var(--radix-select-content-available-width))] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1 text-[var(--text-primary)] shadow-[var(--shadow-elevated)]",
           className,
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport className="max-h-60 overflow-y-auto">
+        <SelectPrimitive.ScrollUpButton className="flex h-5 shrink-0 items-center justify-center text-[var(--text-muted)]">
+          <ChevronUp className="size-4" />
+        </SelectPrimitive.ScrollUpButton>
+        <SelectPrimitive.Viewport className="min-h-0 overscroll-contain">
           {children}
         </SelectPrimitive.Viewport>
+        <SelectPrimitive.ScrollDownButton className="flex h-5 shrink-0 items-center justify-center text-[var(--text-muted)]">
+          <ChevronDown className="size-4" />
+        </SelectPrimitive.ScrollDownButton>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
@@ -136,13 +157,13 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex cursor-pointer select-none items-center rounded-lg py-1.5 pl-7 pr-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors hover:bg-[var(--bg-hover)] data-[highlighted]:bg-[var(--bg-hover)]",
+        "relative flex min-h-8 cursor-pointer select-none items-center rounded-md py-1.5 pl-2.5 pr-8 text-xs [overflow-wrap:anywhere] outline-none transition-colors data-[highlighted]:bg-[var(--bg-hover)] data-[state=checked]:bg-[var(--accent-soft)] data-[state=checked]:text-[var(--accent)] data-[highlighted]:data-[state=checked]:inset-ring data-[highlighted]:data-[state=checked]:inset-ring-[var(--accent-border)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
         className,
       )}
       {...props}
     >
-      <SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex items-center text-[var(--accent)]">
-        <Check className="h-3 w-3" />
+      <SelectPrimitive.ItemIndicator className="absolute right-2.5 inline-flex items-center text-[var(--accent)]">
+        <Check className="size-3.5" />
       </SelectPrimitive.ItemIndicator>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
     </SelectPrimitive.Item>

@@ -5,7 +5,9 @@ import {
   ChevronRight,
   Download,
   FolderPlus,
+  Layers,
   Loader2,
+  PenLine,
   Play,
   Plus,
   RefreshCw,
@@ -15,6 +17,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { stylePreviews } from "@/assets/stylePreviews";
 import { useI18n } from "@/i18n";
 import {
   getReferenceRoleLabel,
@@ -50,7 +53,7 @@ import { DeleteAssetDialog, type DeleteAssetPreview } from "@/components/gallery
 import { DeleteSeriesDialog } from "./DeleteSeriesDialog";
 import { DeleteSeriesPageDialog } from "./DeleteSeriesPageDialog";
 import { Button } from "@/components/ui/Button";
-import { Dialog, DialogContent } from "@/components/ui/Dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog";
 import { MasonryGrid } from "@/components/ui/MasonryGrid";
 import {
   Badge,
@@ -237,13 +240,10 @@ export function SeriesView() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Left Series Projects Sidebar */}
-      <aside className="flex w-68 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/80">
-        <div className="atelier-header flex items-center justify-between p-4">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">{t("series.sidebar.title")}</h2>
-            <p className="text-[11px] text-[var(--text-muted)]">{t("series.sidebar.subtitle")}</p>
-          </div>
-          <Button size="sm" variant="primary" onClick={() => void createNewSeries()}>
+      <aside className="workspace-sidebar">
+        <div className="workspace-heading">
+          <h1>{t("nav.series")}</h1>
+          <Button variant="accent" onClick={() => void createNewSeries()}>
             <Plus className="h-3.5 w-3.5" />
             {t("series.sidebar.new")}
           </Button>
@@ -261,18 +261,15 @@ export function SeriesView() {
                 <div
                   key={item.id}
                   onClick={() => void selectSeries(item.id)}
-                  className={`group relative flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition-all duration-150 cursor-pointer ${
+                  className={`group flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs transition-colors cursor-pointer ${
                     active
-                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium shadow-xs"
+                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
                       : "border-transparent hover:bg-[var(--bg-hover)]"
                   }`}
                 >
-                  {active && (
-                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--accent)]" />
-                  )}
                   <div className="min-w-0">
-                    <div className="truncate text-[var(--text-primary)]">{item.title}</div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
+                    <div className="truncate font-medium" title={item.title}>{item.title}</div>
+                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                       <span>{t("series.sidebar.pageCount", { count: active ? pages.length : item.page_count })}</span>
                       <span>· {formatProjectStatus(item.status)}</span>
                     </div>
@@ -284,7 +281,7 @@ export function SeriesView() {
                       e.stopPropagation();
                       void handleRequestDeleteSeries(item.id);
                     }}
-                    className="rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 text-[var(--text-muted)] hover:bg-black/10 hover:text-[var(--status-danger)] cursor-pointer"
+                    className="rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 text-[var(--text-muted)] hover:bg-black/10 hover:text-[var(--status-danger)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -297,21 +294,21 @@ export function SeriesView() {
 
       {/* Main Workspace */}
       {!project || !recipeBlocks || !params ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
-            {t("series.empty.desc")}
-          </p>
+        <div className="workspace-empty m-5 flex-1 xl:mx-8">
+          <Layers />
+          <p>{t("series.empty.desc")}</p>
           <Button variant="primary" onClick={() => void createNewSeries()}>
             <Plus className="h-4 w-4" />
             {t("series.empty.cta")}
           </Button>
         </div>
       ) : (
-        <div className="min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
+        <div className="min-w-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden p-5 xl:px-8">
           {/* Top Planner Card */}
-          <div className="atelier-panel space-y-3.5 rounded-2xl p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] pb-3">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <input
+                aria-label={t("series.planner.titlePlaceholder")}
                 value={titleDraft}
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onBlur={() => {
@@ -320,7 +317,7 @@ export function SeriesView() {
                   }
                 }}
                 placeholder={t("series.planner.titlePlaceholder")}
-                className="atelier-input h-9 w-72 rounded-xl px-3 text-sm font-semibold"
+                className="atelier-input -ml-2 min-w-52 flex-1 px-2 text-xl font-semibold"
               />
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -372,12 +369,14 @@ export function SeriesView() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              <div className="flex flex-col lg:col-span-4">
-                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="studio-editor lg:col-span-5">
+                <label htmlFor="series-topic" className="flex items-center gap-2 text-sm font-semibold">
+                  <PenLine className="size-4 text-[var(--accent)]" />
                   {t("series.planner.topicLabel")}
                 </label>
                 <textarea
+                  id="series-topic"
                   rows={3}
                   value={topicDraft}
                   onChange={(e) => setTopicDraft(e.target.value)}
@@ -387,12 +386,12 @@ export function SeriesView() {
                     }
                   }}
                   placeholder={t("series.planner.topicPlaceholder")}
-                  className="atelier-input w-full flex-1 resize-none rounded-xl p-2.5 text-xs leading-relaxed"
+                  className="min-h-24 w-full flex-1 resize-y text-sm leading-relaxed"
                 />
               </div>
 
-              <div className="flex flex-col gap-2.5 xl:flex-row xl:items-end lg:col-span-8">
-                <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="flex flex-col gap-4 lg:col-span-7">
+                <div className="grid flex-1 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1.1fr)] gap-3 [&_label]:text-[var(--text-secondary)]">
                   <div>
                     <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
                       {t("series.planner.typeLabel")}
@@ -496,6 +495,9 @@ export function SeriesView() {
                         <SelectItem value="__none">{t("series.planner.unspecified")}</SelectItem>
                         {styleOptions.map((b) => (
                           <SelectItem key={b.id} value={b.id}>
+                            {stylePreviews[`./${b.id}.webp`] && (
+                              <img className="mr-2 inline-block size-5 rounded object-cover" src={stylePreviews[`./${b.id}.webp`]} alt="" />
+                            )}
                             {b.displayLabel}
                           </SelectItem>
                         ))}
@@ -573,7 +575,7 @@ export function SeriesView() {
                   size="lg"
                   variant="primary"
                   disabled={planning}
-                  className="w-full shrink-0 whitespace-nowrap sm:w-auto sm:self-end xl:self-auto sm:px-5"
+                  className="self-end px-5"
                   onClick={async () => {
                     if (topicDraft !== project.topic) {
                       await saveProjectPatch({ topic: topicDraft });
@@ -593,11 +595,12 @@ export function SeriesView() {
           </div>
 
           {/* Collapsible Global Consistency & Generation Settings */}
-          <div className="atelier-panel overflow-hidden rounded-2xl">
+          <div className="border-y border-[var(--border-subtle)]">
             <button
               type="button"
+              aria-expanded={consistencyOpen}
               onClick={() => setConsistencyOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+              className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-sm font-semibold transition-colors hover:text-[var(--accent)] cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5">
                 {consistencyOpen ? (
@@ -627,7 +630,7 @@ export function SeriesView() {
             </button>
 
             {consistencyOpen && (
-              <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] p-4 text-xs lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_164px]">
+              <div className="grid grid-cols-1 gap-4 pt-1 pb-5 text-xs lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_164px]">
                 {/* Left: Global Style Bible */}
                 <div className="flex flex-col">
                   <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
@@ -643,7 +646,7 @@ export function SeriesView() {
                       }
                     }}
                     placeholder={t("series.consistency.styleBiblePlaceholder")}
-                    className="atelier-input min-h-[128px] w-full flex-1 resize-y rounded-xl p-2.5 font-mono text-[11px] leading-relaxed"
+                    className="atelier-input min-h-32 flex-1 p-3"
                   />
                 </div>
 
@@ -666,7 +669,7 @@ export function SeriesView() {
                     </div>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 p-3">
+                  <div className="flex flex-1 flex-col justify-between gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] p-3">
                     {globalRefs.length === 0 ? (
                       <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
                         {t("series.consistency.globalRefsEmpty")}
@@ -757,7 +760,7 @@ export function SeriesView() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="auto">auto</SelectItem>
+                        <SelectItem value="auto">{t("studio.params.auto")}</SelectItem>
                         <SelectItem value="1K">1K</SelectItem>
                         <SelectItem value="2K">2K</SelectItem>
                         <SelectItem value="4K">4K</SelectItem>
@@ -790,8 +793,9 @@ export function SeriesView() {
           </div>
 
           {/* Batch Action Toolbar */}
-          <div className="atelier-panel flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="flex items-center gap-2">
+              <Layers className="size-4 text-[var(--accent)]" />
               <span className="font-semibold">
                 {t("series.toolbar.pagesSummary", {
                   total: pages.length,
@@ -851,14 +855,14 @@ export function SeriesView() {
 
           {/* Pages Masonry Grid */}
           {pages.length === 0 ? (
-            <div className="atelier-grid-bg rounded-2xl border border-dashed border-[var(--border-subtle)] py-16 text-center text-xs text-[var(--text-muted)]">
+            <div className="workspace-empty">
               {t("series.toolbar.emptyPages")}
             </div>
           ) : (
             <MasonryGrid
               items={pages}
               getKey={(page) => page.id}
-              fixedColumnWidth={340}
+              minColumnWidth={320}
               maxColumns={10}
               gap={12}
               strategy="row-order"
@@ -944,7 +948,8 @@ export function SeriesView() {
           if (!o) setLightboxUrl(null);
         }}
       >
-        <DialogContent className="max-w-4xl bg-[var(--bg-canvas)] p-2.5">
+        <DialogContent className="lightbox max-w-4xl" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{t("series.lightboxAlt")}</DialogTitle>
           {lightboxUrl && (
             <img
               src={lightboxUrl}

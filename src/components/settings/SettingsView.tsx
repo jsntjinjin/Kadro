@@ -15,6 +15,7 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
+import { stylePreviews } from "@/assets/stylePreviews";
 import { useI18n } from "@/i18n";
 import {
   localizeProviderPreset,
@@ -419,10 +420,9 @@ export function SettingsView() {
     <div className="h-full overflow-hidden">
       <Tabs defaultValue="providers" orientation="vertical" className="flex h-full overflow-hidden">
         {/* Left Vertical Navigation Column */}
-        <aside className="flex w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/80">
-          <div className="atelier-header px-4 py-4">
-            <h1 className="text-sm font-semibold tracking-tight">{t("settings.title")}</h1>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{t("settings.subtitle")}</p>
+        <aside className="workspace-sidebar">
+          <div className="workspace-heading">
+            <h1>{t("nav.settings")}</h1>
           </div>
 
           <TabsList className="flex h-auto flex-col items-stretch gap-1 rounded-none border-0 bg-transparent p-3">
@@ -437,9 +437,9 @@ export function SettingsView() {
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="flex w-full items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)] data-[state=active]:shadow-none"
+                  className="flex w-full items-center gap-2.5 border border-transparent px-3 py-2.5 text-left text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent)] data-[state=active]:shadow-none"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <Icon className="size-4 shrink-0" />
                   <span>{tab.label}</span>
                 </TabsTrigger>
               );
@@ -448,34 +448,26 @@ export function SettingsView() {
         </aside>
 
         {/* Right Scrollable Settings Content */}
-        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-6">
-          <div className="mx-auto max-w-4xl">
+        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-5 xl:px-8">
+          <div className="mx-auto max-w-5xl">
             {/* Tab 1: Providers & Models */}
-            <TabsContent value="providers" className="space-y-4 outline-none">
-              <div>
-                <h2 className="text-sm font-semibold">{t("settings.providers.heading")}</h2>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  {t("settings.providers.desc")}
-                </p>
-              </div>
-              <div className="atelier-panel flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4">
-                <div>
-                  <div className="text-xs font-medium">{t("settings.providers.quickAddTitle")}</div>
-                  <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                    {t("settings.providers.quickAddDesc")}
-                  </div>
-                </div>
+            <TabsContent value="providers" className="space-y-5 outline-none">
+              <h2 className="flex h-8 items-center gap-2 text-base font-semibold">
+                <Server className="size-4 text-[var(--accent)]" />
+                {t("settings.providers.heading")}
+              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-5">
+                <div className="text-xs font-medium text-[var(--text-secondary)]">{t("settings.providers.quickAddTitle")}</div>
                 <div className="flex flex-wrap gap-2">
                   {PROVIDER_PRESETS.map((rawPreset) => {
                     const preset = localizeProviderPreset(rawPreset, locale);
                     return (
                       <Button
                         key={preset.id}
-                        size="sm"
-                        variant={preset.id === "openai" ? "primary" : "secondary"}
+                        variant="secondary"
                         onClick={() => openNewProvider(preset.id)}
                       >
-                        <Plus className="h-3 w-3" />
+                        <Plus className="size-3.5 text-[var(--accent)]" />
                         {preset.name}
                       </Button>
                     );
@@ -484,7 +476,8 @@ export function SettingsView() {
               </div>
 
               {providers.length === 0 ? (
-                <div className="atelier-grid-bg rounded-2xl border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
+                <div className="workspace-empty">
+                  <Server />
                   {t("settings.providers.empty")}
                 </div>
               ) : (
@@ -494,7 +487,7 @@ export function SettingsView() {
                     return (
                       <div
                         key={p.id}
-                        className="atelier-panel rounded-2xl p-4"
+                        className="atelier-panel p-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
@@ -553,7 +546,7 @@ export function SettingsView() {
                             {pModels.map((m) => (
                               <div
                                 key={m.id}
-                                className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-3 py-2.5 text-xs transition-colors hover:border-[var(--border-strong)]"
+                                className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] py-2.5 text-xs"
                               >
                                 <div className="min-w-0">
                                   <div className="truncate font-medium">{m.display_name}</div>
@@ -595,8 +588,12 @@ export function SettingsView() {
             </TabsContent>
 
             {/* Tab 2: Default Bindings & Storage */}
-            <TabsContent value="defaults" className="space-y-4">
-              <div className="atelier-panel grid grid-cols-1 gap-4 rounded-2xl p-5 md:grid-cols-2">
+            <TabsContent value="defaults" className="space-y-5">
+              <h2 className="flex h-8 items-center gap-2 text-base font-semibold">
+                <SlidersHorizontal className="size-4 text-[var(--accent)]" />
+                {t("settings.tab.defaults")}
+              </h2>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("settings.defaults.promptModel")}
@@ -713,7 +710,7 @@ export function SettingsView() {
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("settings.defaults.fontSize")}
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
+                  <div className="segmented grid grid-cols-3">
                     {(
                       [
                         { id: "compact", label: t("settings.defaults.fontCompact") },
@@ -726,12 +723,8 @@ export function SettingsView() {
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => void updateSettings({ ui_font_size: opt.id })}
-                          className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer ${
-                            active
-                              ? "bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs ring-1 ring-[var(--accent-border)]"
-                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                          }`}
                         >
                           {opt.label}
                         </button>
@@ -749,22 +742,10 @@ export function SettingsView() {
                       {
                         id: "dark" as const,
                         label: t("settings.defaults.themeDark"),
-                        canvas: "#0e0d0c",
-                        surface: "#151412",
-                        card: "#1d1b18",
-                        text: "#f5f1eb",
-                        accent: "#eb7622",
-                        border: "rgba(255,245,232,0.14)",
                       },
                       {
                         id: "light" as const,
                         label: t("settings.defaults.themeLight"),
-                        canvas: "#f5f2ec",
-                        surface: "#fffdf9",
-                        card: "#eeeae1",
-                        text: "#1e1b18",
-                        accent: "#d96212",
-                        border: "rgba(38,29,20,0.14)",
                       },
                     ].map((themeCard) => {
                       const active = (settings.theme || "dark") === themeCard.id;
@@ -772,8 +753,9 @@ export function SettingsView() {
                         <button
                           key={themeCard.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => void updateSettings({ theme: themeCard.id })}
-                          className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-150 cursor-pointer ${
+                          className={`group flex items-center gap-3 rounded-lg border p-3 text-left transition-colors cursor-pointer ${
                             active
                               ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent-soft)]"
                               : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]"
@@ -781,35 +763,17 @@ export function SettingsView() {
                         >
                           {/* Mini Window Preview */}
                           <div
-                            className="flex h-12 w-20 shrink-0 overflow-hidden rounded-lg border shadow-xs"
-                            style={{ backgroundColor: themeCard.canvas, borderColor: themeCard.border }}
+                            data-theme={themeCard.id}
+                            className="flex h-12 w-20 shrink-0 overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)]"
                           >
-                            <div
-                              className="flex w-4 flex-col items-center gap-1 border-r py-1.5"
-                              style={{ backgroundColor: themeCard.surface, borderColor: themeCard.border }}
-                            >
-                              <span
-                                className="h-2 w-2 rounded-xs"
-                                style={{ backgroundColor: themeCard.accent }}
-                              />
-                              <span
-                                className="h-1 w-2 rounded-xs opacity-40"
-                                style={{ backgroundColor: themeCard.text }}
-                              />
-                              <span
-                                className="h-1 w-2 rounded-xs opacity-25"
-                                style={{ backgroundColor: themeCard.text }}
-                              />
+                            <div className="flex w-4 flex-col items-center gap-1 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1.5">
+                              <span className="size-2 rounded-xs bg-[var(--accent)]" />
+                              <span className="h-1 w-2 rounded-xs bg-[var(--text-primary)] opacity-40" />
+                              <span className="h-1 w-2 rounded-xs bg-[var(--text-primary)] opacity-25" />
                             </div>
                             <div className="flex flex-1 flex-col gap-1.5 p-1.5">
-                              <div
-                                className="h-2 w-9 rounded-xs opacity-75"
-                                style={{ backgroundColor: themeCard.text }}
-                              />
-                              <div
-                                className="flex-1 rounded border"
-                                style={{ backgroundColor: themeCard.card, borderColor: themeCard.border }}
-                              />
+                              <div className="h-2 w-9 rounded-xs bg-[var(--text-primary)] opacity-75" />
+                              <div className="flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)]" />
                             </div>
                           </div>
 
@@ -829,7 +793,7 @@ export function SettingsView() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-3">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-medium">
                       {t("settings.defaults.identityGuard")}
@@ -844,7 +808,7 @@ export function SettingsView() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 p-3">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-medium">{t("settings.defaults.sfwOnly")}</div>
                     <div className="text-[11px] text-[var(--text-muted)]">
@@ -858,10 +822,11 @@ export function SettingsView() {
                 </div>
               </div>
 
-              <div className="atelier-panel space-y-3 rounded-2xl p-5 text-xs">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2 font-medium">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                      <FolderOpen className="size-4 text-[var(--accent)]" />
                       <span>{t("settings.storage.title")}</span>
                       {storageInfo?.fallback_to_default ? (
                         <Badge variant="warning">{t("settings.storage.badgeFallback")}</Badge>
@@ -955,10 +920,13 @@ export function SettingsView() {
             </TabsContent>
 
             {/* Tab 3: Prompt Templates */}
-            <TabsContent value="templates" className="space-y-3">
-              <div className="flex justify-end">
+            <TabsContent value="templates" className="space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <FileText className="size-4 text-[var(--accent)]" />
+                  {t("settings.tab.templates")}
+                </h2>
                 <Button
-                  size="sm"
                   variant="primary"
                   onClick={() => {
                     setTId(null);
@@ -980,11 +948,11 @@ export function SettingsView() {
                   return (
                     <div
                       key={rawTpl.id}
-                      className="atelier-panel flex flex-col justify-between rounded-2xl p-4"
+                      className="atelier-panel flex flex-col justify-between p-4 hover:border-[var(--border-strong)]"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold">{tpl.name}</span>
+                          <span className="text-sm font-semibold">{tpl.name}</span>
                           <div className="flex items-center gap-1.5">
                             <Badge>{rawTpl.target_lang}</Badge>
                             {rawTpl.is_builtin && <Badge>{t("settings.templates.builtin")}</Badge>}
@@ -993,7 +961,7 @@ export function SettingsView() {
                         <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
                           {tpl.description}
                         </p>
-                        <p className="mt-2 line-clamp-3 rounded bg-[var(--bg-elevated)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
+                        <p className="mt-2 line-clamp-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
                           {rawTpl.system_prompt}
                         </p>
                       </div>
@@ -1037,9 +1005,18 @@ export function SettingsView() {
             </TabsContent>
 
             {/* Tab 4: Visual Recipe Blocks (Style / Color / Layout) */}
-            <TabsContent value="recipe_blocks" className="space-y-3">
+            <TabsContent value="recipe_blocks" className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-xs">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <Palette className="size-4 text-[var(--accent)]" />
+                  {t("studio.recipe.title")}
+                </h2>
+                <Button variant="primary" onClick={() => openNewBlock()}>
+                  <Plus className="size-3.5" />
+                  {t("settings.blocks.new")}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-1">
                   {(
                     [
                       { id: "all", label: t("settings.blocks.all", { count: recipeBlocks.length }) },
@@ -1067,25 +1044,17 @@ export function SettingsView() {
                       key={tab.id}
                       type="button"
                       onClick={() => setBlockFilter(tab.id)}
-                      className={`rounded-lg px-3 py-1 text-[11px] font-medium transition-all duration-150 cursor-pointer ${
-                        blockFilter === tab.id
-                          ? "bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
+                      aria-pressed={blockFilter === tab.id}
+                      className="filter-option"
                     >
                       {tab.label}
                     </button>
                   ))}
-                </div>
-
-                <Button size="sm" variant="primary" onClick={() => openNewBlock()}>
-                  <Plus className="h-3.5 w-3.5" />
-                  {t("settings.blocks.new")}
-                </Button>
               </div>
 
               {filteredBlocks.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-10 text-center text-xs text-[var(--text-muted)]">
+                <div className="workspace-empty">
+                  <Palette />
                   {t("settings.blocks.empty")}
                 </div>
               ) : (
@@ -1095,11 +1064,14 @@ export function SettingsView() {
                     return (
                       <div
                         key={b.id}
-                        className="atelier-panel flex flex-col justify-between rounded-2xl p-4"
+                        className="atelier-panel flex flex-col justify-between p-4 hover:border-[var(--border-strong)]"
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
+                              {b.block_type === "style" && stylePreviews[`./${b.id}.webp`] && (
+                                <img src={stylePreviews[`./${b.id}.webp`]} alt="" className="h-12 w-16 rounded-md object-cover" />
+                              )}
                               {b.block_type === "color" && b.swatch && (
                                 <span
                                   className="h-4 w-4 shrink-0 rounded-full border border-black/20 shadow-xs"
@@ -1107,7 +1079,7 @@ export function SettingsView() {
                                   title={b.swatch}
                                 />
                               )}
-                              <span className="truncate text-xs font-semibold">{displayLabel}</span>
+                              <span className="truncate text-sm font-semibold" title={displayLabel}>{displayLabel}</span>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                               <Badge>
@@ -1116,7 +1088,7 @@ export function SettingsView() {
                               {b.is_builtin && <Badge>{t("settings.templates.builtin")}</Badge>}
                             </div>
                           </div>
-                          <p className="mt-2 line-clamp-3 rounded bg-[var(--bg-elevated)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
+                          <p className="mt-3 line-clamp-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                             {b.prompt}
                           </p>
                         </div>
@@ -1155,13 +1127,13 @@ export function SettingsView() {
       {/* Provider Dialog */}
       <Dialog open={providerDialog} onOpenChange={setProviderDialog}>
         <DialogContent>
-          <DialogHeader>
+          <DialogHeader icon={Server}>
             <DialogTitle>
               {pId ? t("settings.dialog.providerEdit") : t("settings.dialog.providerAdd")}
             </DialogTitle>
             <DialogDescription>{t("settings.dialog.providerDesc")}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
+          <div className="dialog-body space-y-4">
             <div>
               <label className="mb-1 block text-[var(--text-secondary)]">
                 {t("settings.dialog.providerName")}
@@ -1169,7 +1141,7 @@ export function SettingsView() {
               <input
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                className="atelier-input"
               />
             </div>
             <div>
@@ -1180,7 +1152,7 @@ export function SettingsView() {
                 value={pUrl}
                 onChange={(e) => setPUrl(e.target.value)}
                 placeholder="http://127.0.0.1:8080/v1"
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono"
+                className="atelier-input font-mono"
               />
             </div>
             <div>
@@ -1193,7 +1165,7 @@ export function SettingsView() {
                 value={pKey}
                 onChange={(e) => setPKey(e.target.value)}
                 placeholder="sk-..."
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono"
+                className="atelier-input font-mono"
               />
             </div>
             <div>
@@ -1203,11 +1175,11 @@ export function SettingsView() {
               <input
                 value={pHeaders}
                 onChange={(e) => setPHeaders(e.target.value)}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono"
+                className="atelier-input font-mono"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setProviderDialog(false)}>
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setProviderDialog(false)}>
                 {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveProvider()}>
@@ -1226,11 +1198,11 @@ export function SettingsView() {
         }}
       >
         <DialogContent className="max-w-2xl">
-          <DialogHeader>
+          <DialogHeader icon={RefreshCw}>
             <DialogTitle>
               {t("settings.dialog.fetchTitle", { name: fetchModalProvider?.name ?? "" })}
             </DialogTitle>
-            <DialogDescription>{t("settings.dialog.fetchDesc")}</DialogDescription>
+            <DialogDescription className="sr-only">{t("settings.dialog.fetchDesc")}</DialogDescription>
           </DialogHeader>
           {fetchingRemote ? (
             <div className="py-10 text-center text-xs text-[var(--text-muted)]">
@@ -1241,7 +1213,7 @@ export function SettingsView() {
               {t("settings.dialog.fetchEmpty")}
             </div>
           ) : (
-            <div className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
+            <div className="dialog-body max-h-[65vh] divide-y divide-[var(--border-subtle)] py-1">
               {remoteModels.map((rm) => {
                 const exists = models.some(
                   (m) => m.provider_id === fetchModalProvider?.id && m.model_id === rm.id,
@@ -1249,7 +1221,7 @@ export function SettingsView() {
                 return (
                   <div
                     key={rm.id}
-                    className="flex items-center justify-between gap-2 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 py-3 text-xs"
                   >
                     <span className="truncate font-mono">{rm.id}</span>
                     {exists ? (
@@ -1291,11 +1263,11 @@ export function SettingsView() {
       {/* Manual Model Dialog */}
       <Dialog open={modelDialog} onOpenChange={setModelDialog}>
         <DialogContent>
-          <DialogHeader>
+          <DialogHeader icon={SlidersHorizontal}>
             <DialogTitle>{t("settings.dialog.modelTitle")}</DialogTitle>
-            <DialogDescription>{t("settings.dialog.modelDesc")}</DialogDescription>
+            <DialogDescription className="sr-only">{t("settings.dialog.modelDesc")}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
+          <div className="dialog-body space-y-4">
             <div>
               <label className="mb-1 block text-[var(--text-secondary)]">
                 {t("settings.dialog.modelId")}
@@ -1304,7 +1276,7 @@ export function SettingsView() {
                 value={mModelId}
                 onChange={(e) => setMModelId(e.target.value)}
                 placeholder={t("settings.dialog.modelIdPlaceholder")}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono"
+                className="atelier-input font-mono"
               />
             </div>
             <div>
@@ -1315,7 +1287,7 @@ export function SettingsView() {
                 value={mDisplayName}
                 onChange={(e) => setMDisplayName(e.target.value)}
                 placeholder={t("settings.dialog.displayNamePlaceholder")}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                className="atelier-input"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1398,8 +1370,8 @@ export function SettingsView() {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setModelDialog(false)}>
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setModelDialog(false)}>
                 {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveManualModel()}>
@@ -1412,13 +1384,13 @@ export function SettingsView() {
 
       {/* Template Dialog */}
       <Dialog open={tplDialog} onOpenChange={setTplDialog}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+          <DialogHeader icon={FileText}>
             <DialogTitle>
               {tId ? t("settings.dialog.tplEdit") : t("settings.dialog.tplNew")}
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
+          <div className="dialog-body space-y-4">
             <div>
               <label className="mb-1 block text-[var(--text-secondary)]">
                 {t("settings.dialog.tplName")}
@@ -1426,7 +1398,7 @@ export function SettingsView() {
               <input
                 value={tName}
                 onChange={(e) => setTName(e.target.value)}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                className="atelier-input"
               />
             </div>
             <div>
@@ -1436,7 +1408,7 @@ export function SettingsView() {
               <input
                 value={tDesc}
                 onChange={(e) => setTDesc(e.target.value)}
-                className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                className="atelier-input"
               />
             </div>
             <div>
@@ -1464,11 +1436,11 @@ export function SettingsView() {
                 rows={6}
                 value={tPrompt}
                 onChange={(e) => setTPrompt(e.target.value)}
-                className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px]"
+                className="atelier-input font-mono text-[11px]"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setTplDialog(false)}>
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setTplDialog(false)}>
                 {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveTemplate()}>
@@ -1482,13 +1454,13 @@ export function SettingsView() {
       {/* Recipe Block Preset Dialog */}
       <Dialog open={blockDialog} onOpenChange={setBlockDialog}>
         <DialogContent>
-          <DialogHeader>
+          <DialogHeader icon={Palette}>
             <DialogTitle>
               {bId ? t("settings.dialog.blockEdit") : t("settings.dialog.blockNew")}
             </DialogTitle>
-            <DialogDescription>{t("settings.dialog.blockDesc")}</DialogDescription>
+            <DialogDescription className="sr-only">{t("settings.dialog.blockDesc")}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
+          <div className="dialog-body space-y-4">
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="mb-1 block text-[var(--text-secondary)]">
@@ -1513,7 +1485,7 @@ export function SettingsView() {
                   value={bLabel}
                   onChange={(e) => setBLabel(e.target.value)}
                   placeholder={t("settings.dialog.blockLabelPlaceholder")}
-                  className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5"
+                  className="atelier-input"
                 />
               </div>
             </div>
@@ -1528,13 +1500,13 @@ export function SettingsView() {
                     type="color"
                     value={/^#[0-9a-fA-F]{6}$/.test(bSwatch) ? bSwatch : "#6B8E78"}
                     onChange={(e) => setBSwatch(e.target.value)}
-                    className="h-8 w-10 cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5"
+                    className="atelier-input w-10 cursor-pointer p-1 [&::-webkit-color-swatch]:rounded [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0"
                   />
                   <input
                     value={bSwatch}
                     onChange={(e) => setBSwatch(e.target.value)}
                     placeholder="#6B8E78"
-                    className="h-8 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono"
+                    className="atelier-input flex-1 font-mono"
                   />
                 </div>
               </div>
@@ -1549,12 +1521,12 @@ export function SettingsView() {
                 value={bPrompt}
                 onChange={(e) => setBPrompt(e.target.value)}
                 placeholder={t("settings.dialog.blockPromptPlaceholder")}
-                className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 font-mono text-[11px]"
+                className="atelier-input font-mono text-[11px]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setBlockDialog(false)}>
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setBlockDialog(false)}>
                 {t("common.cancel")}
               </Button>
               <Button variant="primary" onClick={() => void handleSaveRecipeBlock()}>
@@ -1573,7 +1545,7 @@ export function SettingsView() {
         }}
       >
         <DialogContent className="max-w-md">
-          <DialogHeader>
+          <DialogHeader icon={Trash2}>
             <DialogTitle>
               {pendingDelete?.kind === "template"
                 ? t("settings.dialog.deleteTplTitle")
@@ -1583,7 +1555,7 @@ export function SettingsView() {
           </DialogHeader>
 
           {pendingDelete && (
-            <div className="space-y-4">
+            <div className="dialog-body space-y-5">
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
                 <div className="font-medium text-[var(--text-primary)]">{pendingDelete.title}</div>
                 <div className="mt-1 line-clamp-2 text-[11px] text-[var(--text-muted)]">
@@ -1591,7 +1563,7 @@ export function SettingsView() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div className="dialog-actions">
                 <Button
                   variant="secondary"
                   disabled={deletingPreset}
@@ -1622,7 +1594,7 @@ export function SettingsView() {
         }}
       >
         <DialogContent className="max-w-lg">
-          <DialogHeader>
+          <DialogHeader icon={FolderInput}>
             <DialogTitle>
               {storageDialog?.mode === "custom"
                 ? t("settings.dialog.storageCustomTitle")
@@ -1638,7 +1610,7 @@ export function SettingsView() {
           </DialogHeader>
 
           {storageDialog && (
-            <div className="space-y-4 text-xs">
+            <div className="dialog-body space-y-5">
               <div className="space-y-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
                 <div className="text-[11px] text-[var(--text-muted)]">
                   {t("settings.dialog.storageTargetDir")}
@@ -1671,7 +1643,7 @@ export function SettingsView() {
                 </label>
               )}
 
-              <div className="flex justify-end gap-2">
+              <div className="dialog-actions">
                 <Button
                   variant="secondary"
                   disabled={switchingStorage}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { vaultAssetUrl } from "@/lib/tauri-api";
 import type { SeriesDeleteSummary } from "@/types";
@@ -44,7 +45,7 @@ export function DeleteSeriesDialog({
       }}
     >
       <DialogContent className="max-w-md">
-        <DialogHeader>
+        <DialogHeader icon={Trash2}>
           <DialogTitle>{t("series.deleteDialog.title")}</DialogTitle>
           <DialogDescription>
             {summary && summary.asset_count > 0
@@ -57,7 +58,7 @@ export function DeleteSeriesDialog({
         </DialogHeader>
 
         {summary && (
-          <div className="space-y-4">
+          <div className="dialog-body space-y-5">
             <div className="space-y-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
               <div className="min-w-0 text-xs">
                 <div className="truncate font-medium text-[var(--text-primary)]">
@@ -105,7 +106,7 @@ export function DeleteSeriesDialog({
               </span>
             </label>
 
-            <div className="flex justify-end gap-2">
+            <div className="dialog-actions">
               <Button variant="secondary" disabled={deleting} onClick={onCancel}>
                 {t("common.cancel")}
               </Button>

@@ -1,4 +1,4 @@
-import { GitBranch, History, MessageSquarePlus, Sparkles, Square, X } from "lucide-react";
+import { CircleMinus, GitBranch, History, MessageSquarePlus, PenLine, Sparkles, Square, WandSparkles, X } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { localizeTemplate } from "@/i18n/domainHelpers";
 import { cn } from "@/lib/utils";
@@ -52,16 +52,16 @@ export function PromptWorkbench() {
       "";
 
   return (
-    <div className="atelier-panel flex flex-col gap-3.5 rounded-2xl p-4">
+    <section className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-5">
       {/* Header Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-44">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid max-w-[510px] min-w-[355px] flex-1 grid-cols-[1.2fr_1fr_0.8fr] gap-2">
+          <div className="min-w-0">
             <Select
               value={effectivePromptModelId || "__none"}
               onValueChange={(v) => setPromptModelId(v === "__none" ? "" : v)}
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("studio.workbench.selectPromptModel")}>
                 <SelectValue placeholder={t("studio.workbench.selectPromptModel")} />
               </SelectTrigger>
               <SelectContent>
@@ -77,9 +77,9 @@ export function PromptWorkbench() {
             </Select>
           </div>
 
-          <div className="w-44">
-            <Select value={templateId} onValueChange={setTemplateId}>
-              <SelectTrigger>
+          <div className="min-w-0">
+            <Select value={templates.some((tpl) => tpl.id === templateId) ? templateId : ""} onValueChange={setTemplateId}>
+              <SelectTrigger aria-label={t("studio.workbench.templatePlaceholder")}>
                 <SelectValue placeholder={t("studio.workbench.templatePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -95,9 +95,9 @@ export function PromptWorkbench() {
             </Select>
           </div>
 
-          <div className="w-32">
+          <div className="min-w-0">
             <Select value={targetLang} onValueChange={(v) => setTargetLang(v as TargetLang)}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("studio.workbench.language")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -138,7 +138,7 @@ export function PromptWorkbench() {
 
           <Button
             size="md"
-            variant="secondary"
+            variant="ghost"
             onClick={() => setPolishDrawerOpen(true)}
           >
             <MessageSquarePlus className="h-3.5 w-3.5" />
@@ -151,7 +151,7 @@ export function PromptWorkbench() {
               {t("studio.workbench.stopStream")}
             </Button>
           ) : (
-            <Button size="md" variant="primary" onClick={() => void startRefine()}>
+            <Button size="md" variant="accent" onClick={() => void startRefine()}>
               <Sparkles className="h-3.5 w-3.5" />
               {t("studio.workbench.aiRefine")}
             </Button>
@@ -184,30 +184,33 @@ export function PromptWorkbench() {
       )}
 
       {/* Two-Column Prompt Comparison */}
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-xs font-semibold text-[var(--text-primary)]">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="studio-editor">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <label htmlFor="studio-idea" className="flex items-center gap-2 text-sm font-semibold">
+              <PenLine className="size-4 text-[var(--accent)]" />
               {t("studio.workbench.rawLabel")}
-            </span>
+            </label>
             <span className="text-[11px] text-[var(--text-muted)]">
               {t("studio.workbench.rawHint")}
             </span>
           </div>
           <textarea
+            id="studio-idea"
             value={rawPrompt}
             onChange={(e) => setRawPrompt(e.target.value)}
-            rows={9}
+            rows={5}
             placeholder={t("studio.workbench.rawPlaceholder")}
-            className="atelier-input min-h-[196px] w-full resize-y rounded-xl p-3 text-xs leading-relaxed placeholder:text-[var(--text-muted)]"
+            className="min-h-24 flex-auto resize-y text-sm leading-relaxed"
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-xs font-semibold text-[var(--text-primary)]">
+        <div className={cn("studio-editor", isStreaming && "animate-[stream-border-pulse_1.8s_ease-in-out_infinite]")}>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <label htmlFor="studio-prompt" className="flex items-center gap-2 text-sm font-semibold">
+              <WandSparkles className="size-4 text-[var(--accent)]" />
               {t("studio.workbench.refinedLabel")}
-            </span>
+            </label>
             {isStreaming ? (
               <Badge variant="accent" className="animate-pulse">
                 {t("studio.workbench.streamingBadge")}
@@ -219,21 +222,20 @@ export function PromptWorkbench() {
             )}
           </div>
           <textarea
+            id="studio-prompt"
             value={refinedPrompt}
             onChange={(e) => setRefinedPrompt(e.target.value)}
-            rows={9}
+            rows={5}
             placeholder={t("studio.workbench.refinedPlaceholder")}
-            className={cn(
-              "atelier-input min-h-[196px] w-full resize-y rounded-xl p-3 font-mono text-xs leading-relaxed placeholder:text-[var(--text-muted)]",
-              isStreaming && "animate-[stream-border-pulse_1.8s_ease-in-out_infinite]",
-            )}
+            className="min-h-24 flex-auto resize-y text-sm leading-relaxed"
           />
         </div>
       </div>
 
       {/* Negative Prompt */}
-      <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-1.5 focus-within:border-[var(--accent-border)] focus-within:ring-2 focus-within:ring-[var(--accent-soft)]">
-        <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">
+      <label className="studio-editor flex-row items-center gap-2.5 py-1.5">
+        <CircleMinus className="size-4 text-[var(--text-muted)]" />
+        <span className="shrink-0 border-r border-[var(--border-strong)] pr-3 text-xs font-medium text-[var(--text-secondary)]">
           {t("studio.workbench.negativeLabel")}
         </span>
         <input
@@ -241,9 +243,9 @@ export function PromptWorkbench() {
           value={negativePrompt}
           onChange={(e) => setNegativePrompt(e.target.value)}
           placeholder={t("studio.workbench.negativePlaceholder")}
-          className="h-7 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          className="h-7 flex-1"
         />
-      </div>
-    </div>
+      </label>
+    </section>
   );
 }

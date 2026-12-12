@@ -22,15 +22,15 @@ export const zhPacks = {
   "packs.sidebar.specTitle": "查看并复制外挂素材包标准规范（适合发给协作者或 AI Agent）",
   "packs.sidebar.specBtn": "素材包制作规范",
 
-  "packs.filter.searchPlaceholder": "全文检索：姿势名称、服装标签、画风关键词...",
+  "packs.filter.searchPlaceholder": "搜索姿势、服装、画风…",
   "packs.filter.rolePlaceholder": "角色筛选",
   "packs.filter.allRoles": "全部角色",
   "packs.filter.categoryPlaceholder": "分类筛选",
   "packs.filter.allCategories": "全部分类",
   "packs.filter.totalCount": "共 {{count}} 条",
 
-  "packs.empty.noPacksDesc": "支持挂载带标准清单 kadro-pack.json 的素材包，或直接选择任意本地图片文件夹。原图零拷贝留在本地，秒级建立 FTS5 全文索引。",
-  "packs.empty.chooseFolder": "选择本地文件夹挂载",
+  "packs.empty.noPacksDesc": "尚未挂载素材包",
+  "packs.empty.chooseFolder": "选择本地文件夹",
   "packs.empty.viewSpec": "查看制作规范",
   "packs.empty.noMatch": "暂无匹配素材",
 

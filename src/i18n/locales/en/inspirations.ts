@@ -13,15 +13,16 @@ export const enInspirations: Record<keyof typeof zhInspirations, string> = {
   "inspirations.toast.appliedToStudio": "Applied template \"{{title}}\" to Studio",
 
   "inspirations.header.title": "Inspiration Library",
-  "inspirations.header.countBadge": "{{count}} saved",
+  "inspirations.header.countBadge": "{{count}} templates",
   "inspirations.header.subtitle":
     "Collect sample images & prompts, extract {{variables}}, and remix or swap subjects in one click",
-  "inspirations.header.searchPlaceholder": "Search title, prompt, tags, author...",
+  "inspirations.header.searchPlaceholder": "Search inspirations…",
   "inspirations.header.favoritesOnly": "Favorites",
   "inspirations.header.newTemplate": "New Inspiration",
 
   "inspirations.loading": "Loading inspiration templates...",
-  "inspirations.empty.title": "No saved inspiration templates yet",
+  "inspirations.empty.title": "No saved inspiration templates",
+  "inspirations.empty.noMatch": "No matching inspiration templates",
   "inspirations.empty.desc":
     "Click \"New Inspiration\" at top right to save sample images & prompts. Supports Cmd+V image paste and AI variable extraction.",
   "inspirations.empty.cta": "Save First Inspiration",

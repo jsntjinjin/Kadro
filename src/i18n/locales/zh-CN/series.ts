@@ -30,7 +30,7 @@ export const zhSeries = {
   "series.sidebar.title": "套图项目",
   "series.sidebar.subtitle": "风格锁定的批量套图",
   "series.sidebar.new": "新建",
-  "series.sidebar.empty": "点击上方「新建」开始规划一套连贯作品",
+  "series.sidebar.empty": "暂无项目",
   "series.sidebar.pageCount": "{{count}} 页",
   "series.sidebar.deleteTip": "删除套图",
   "series.status.draft": "草稿",
@@ -39,8 +39,7 @@ export const zhSeries = {
   "series.status.cancelled": "已取消",
   "series.status.failed": "异常",
 
-  "series.empty.desc":
-    "输入一句主题（如「雨天街拍姿势指南，复古手绘风，做 6 张」），AI 将自动规划封面、分步与总结页，锁定画风圣经与主角参考图，一键并发生成整套作品。",
+  "series.empty.desc": "未选择套图项目",
   "series.empty.cta": "新建套图项目",
 
   "series.planner.titlePlaceholder": "套图名称",
@@ -48,7 +47,7 @@ export const zhSeries = {
   "series.planner.selectPromptModel": "选择规划模型",
   "series.planner.imageModelPlaceholder": "生图模型",
   "series.planner.selectImageModel": "选择生图模型",
-  "series.planner.topicLabel": "一句话套图主题 / 创作要求",
+  "series.planner.topicLabel": "套图主题",
   "series.planner.topicPlaceholder":
     "例如：雨天街拍姿势指南，穿米色风衣的女生，暖色胶片手绘风，做 6 张小红书图文...",
   "series.planner.typeLabel": "套图类型",
@@ -62,28 +61,27 @@ export const zhSeries = {
   "series.planner.planning": "规划中...",
   "series.planner.aiPlan": "AI 规划",
 
-  "series.consistency.title": "全局一致性与出图设置（画风圣经 + 全局主角参考图 + 分辨率 / 并发）",
+  "series.consistency.title": "全局风格与生图参数",
   "series.consistency.globalRefCount": "全局参考 {{count}} 张",
-  "series.consistency.styleBibleLabel": "全局画风圣经 (Style Bible — 自动注入每页 Prompt)",
+  "series.consistency.styleBibleLabel": "全局风格描述",
   "series.consistency.styleBiblePlaceholder":
-    "AI 规划后自动生成，也可手动补充统一的主角外貌、服装、画风、配色与光线描述...",
-  "series.consistency.globalRefsLabel": "全局锁定参考图（每页自动携带）",
+    "主角外貌、服装、画风、配色与光线…",
+  "series.consistency.globalRefsLabel": "全局参考图",
   "series.consistency.identityGuard": "主体守卫",
-  "series.consistency.globalRefsEmpty":
-    "可在此添加主角人物或风格参考图，整套生成时每页自动引用并保持一致。",
-  "series.consistency.pickPack": "从素材包添加",
-  "series.consistency.uploadGlobalRef": "上传主角/风格图",
+  "series.consistency.globalRefsEmpty": "暂无全局参考图",
+  "series.consistency.pickPack": "素材包",
+  "series.consistency.uploadGlobalRef": "上传参考图",
   "series.consistency.resolution": "分辨率",
   "series.consistency.concurrency": "并发度",
 
-  "series.toolbar.pagesSummary": "分镜页面 ({{total}} 页 · 已完成 {{done}} 页)",
+  "series.toolbar.pagesSummary": "分镜 · 已完成 {{done}} / {{total}} 页",
   "series.toolbar.batchRunning": "批量生成进行中...",
   "series.toolbar.addPage": "新增一页",
   "series.toolbar.batchExport": "批量导出",
   "series.toolbar.stopBatch": "停止批量",
   "series.toolbar.rerunAll": "全部重跑",
   "series.toolbar.runRemaining": "批量生成未完成页",
-  "series.toolbar.emptyPages": "尚未规划页面。请在上方输入主题后点击「AI 规划」，或点击「新增一页」手动编排。",
+  "series.toolbar.emptyPages": "暂无分镜",
 
   "series.historyDelete.title": "删除 #{{index}} {{title}} 的历史版本",
   "series.historyDelete.subtitle":

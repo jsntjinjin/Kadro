@@ -25,15 +25,14 @@ export const enPacks: Record<keyof typeof zhPacks, string> = {
     "View and copy the External Pack Specification (ready for collaborators or AI Agents)",
   "packs.sidebar.specBtn": "Pack Spec Guide",
 
-  "packs.filter.searchPlaceholder": "Full-text search: pose, wardrobe tags, style keywords...",
+  "packs.filter.searchPlaceholder": "Search poses, outfits, styles…",
   "packs.filter.rolePlaceholder": "Role",
   "packs.filter.allRoles": "All Roles",
   "packs.filter.categoryPlaceholder": "Category",
   "packs.filter.allCategories": "All Categories",
   "packs.filter.totalCount": "{{count}} items",
 
-  "packs.empty.noPacksDesc":
-    "Mount folders with a kadro-pack.json manifest or any local image directory. Originals stay untouched locally with instant FTS5 full-text indexing.",
+  "packs.empty.noPacksDesc": "No asset packs mounted",
   "packs.empty.chooseFolder": "Mount Local Folder",
   "packs.empty.viewSpec": "View Pack Spec",
   "packs.empty.noMatch": "No matching assets",

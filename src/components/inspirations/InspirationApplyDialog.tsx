@@ -161,8 +161,8 @@ export function InspirationApplyDialog({
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader icon={Send}>
           <DialogTitle>{t("inspirations.apply.title")}</DialogTitle>
           <DialogDescription>
             {item?.title}
@@ -171,7 +171,7 @@ export function InspirationApplyDialog({
         </DialogHeader>
 
         {item && (
-          <div className="space-y-4 text-xs">
+          <div className="dialog-body space-y-5">
             <div className="flex flex-col gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:flex-row">
               {activeSample && (
                 <div className="shrink-0 space-y-1.5">
@@ -248,7 +248,7 @@ export function InspirationApplyDialog({
             </div>
 
             {variables.length > 0 && (
-              <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-[var(--text-primary)]">
                     {t("inspirations.apply.replaceVarsTitle")}
@@ -282,7 +282,7 @@ export function InspirationApplyDialog({
                           v.default_value ||
                           t("inspirations.apply.inputVarPlaceholder", { label: v.label })
                         }
-                        className="h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-xs"
+                        className="atelier-input"
                       />
                     </div>
                   ))}
@@ -290,7 +290,7 @@ export function InspirationApplyDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
                   {t("inspirations.apply.promptTargetLabel")}
@@ -512,7 +512,7 @@ export function InspirationApplyDialog({
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="dialog-actions">
               <Button variant="secondary" onClick={onClose}>
                 {t("common.cancel")}
               </Button>
